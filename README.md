@@ -1,1 +1,38 @@
-# joao-de-barro
+# João-de-Barro
+
+Rede modular de sensores de umidade do solo por rádio, alimentada por placa solar, para a roça.
+
+**Funciona sozinho.** Pode virar um módulo do [Sabiá](https://github.com/jordan-malovini/sabia) (controlador de irrigação), mas não depende dele.
+
+## Estado
+
+Fase de projeto: nenhuma peça comprada e nenhum código ainda.
+
+## Como funciona
+
+```
+[nó sensor] --LoRa--> [receptor]
+[nó sensor] --LoRa--> [repetidor] --LoRa--> [receptor]
+```
+
+- Quantos nós forem necessários, cada um com seu ID.
+- O nó dorme, acorda a cada 30 min (ajustável), mede, envia e volta a dormir.
+- O receptor carimba a hora; os nós não têm RTC.
+
+## Documentação
+
+- [Arquitetura](docs/arquitetura.md)
+- [Hardware](docs/hardware.md)
+- [Consumo e energia](docs/consumo.md)
+- [Decisões e pendências](docs/decisoes.md)
+- [Diário de bordo](docs/diario/)
+
+## Pastas
+
+| Pasta | Conteúdo |
+|---|---|
+| `docs/` | documentação e diário |
+| `firmware/` | código dos nós, repetidor e receptor |
+| `hardware/` | esquemas e caixas |
+| `tests/` | testes de bancada e de campo |
+| `tools/` | ferramentas de apoio |
