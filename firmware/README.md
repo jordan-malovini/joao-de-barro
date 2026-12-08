@@ -14,7 +14,9 @@ O ESP passa quase o tempo todo dormindo. A cada 30 min ele acorda, liga o sensor
 
 Com o Wi-Fi ligado, o celular conecta na rede `JoaoDeBarro-Ponto-1` (senha padrão `joaodebarro`), e a página abre sozinha. Ela mostra o estado do solo (Encharcado, Ideal, Atenção ou Crítico) com uma frase do que fazer, o gráfico dos últimos 7 dias, a bateria e um botão para baixar o histórico em CSV. Os ajustes ficam atrás de senha (padrão `joao1234`).
 
-Na primeira conexão, a página manda a hora do celular para o ESP. Assim ele acerta o relógio sem precisar de um módulo RTC. As leituras feitas antes disso ganham a hora certa automaticamente.
+A hora vem do RTC DS3231, que tem pilha própria. O relógio interno do ESP erra alguns minutos por dia no deep sleep, então o firmware confere o DS3231 a cada vez que acorda. A página também manda a hora do celular e grava no DS3231. Sem o DS3231 tudo funciona, só que a hora fica dependendo das visitas. As leituras feitas antes de existir hora certa são corrigidas automaticamente.
+
+No módulo ZS-042, o mais comum, use uma pilha LIR2032 ou tire o resistor de 200 Ω perto do diodo, porque ele tenta carregar a pilha e uma CR2032 comum não aceita carga.
 
 ## Ligações (ESP32-C6)
 
@@ -24,6 +26,8 @@ Na primeira conexão, a página manda a hora do celular para o ESP. Assim ele ac
 | Módulo do sensor, VCC | 19 | o pino alimenta o sensor só durante a leitura |
 | Módulo do sensor, GND | GND | |
 | Bateria | 3 | divisor: bateria → 1 MΩ → GPIO 3 → 1 MΩ → GND, com 100 nF do GPIO 3 ao GND |
+| RTC DS3231, SDA / SCL | 6 / 7 | direto nos pinos |
+| RTC DS3231, VCC | 20 | o pino alimenta o RTC só para ler ou gravar a hora; no resto do tempo ele usa a pilha CR2032 |
 | Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND, com 100 kΩ do GPIO 1 ao 3,3 V |
 
 Só a sonda vai enterrada. O módulo com o LM393 fica dentro da caixa, e o cabo da sonda passa por um prensa-cabo. Para usar o sensor capacitivo, acrescente `-DJDB_SENSOR_CAPACITIVO` em `build_flags` no `platformio.ini`.

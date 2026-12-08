@@ -51,9 +51,13 @@ Historico* abrirHistorico();  // monta o LittleFS e abre o arquivo (ou nullptr)
 bool ultimaLeitura(Leitura& l);
 void corrigirHoraPendentes(int64_t delta);
 
-// relogio
+// registro.cpp: relógio do sistema
 bool horaValida();
 uint32_t segundosDoDiaLocal();
+
+// relogio.cpp: RTC DS3231 e acerto da hora
+bool sincronizarComRtc();               // lê o DS3231 e acerta o relógio do ESP
+bool acertarRelogio(int64_t agora);     // hora vinda do celular; grava no DS3231
 
 // main.cpp
 Leitura medirAgora();                 // mede fora do intervalo (botão "Ler agora")

@@ -9,3 +9,7 @@
 
 ### Alterado
 - Sensor padrão passa a ser o resistivo com sonda anticorrosiva: sonda energizada só ~80 ms por leitura e calibração padrão própria. O capacitivo continua com `-DJDB_SENSOR_CAPACITIVO`.
+- RTC DS3231: a hora é conferida a cada acordada e gravada quando o celular acerta o relógio. O módulo só recebe energia durante a leitura.
+
+### Adicionado (testes)
+- Conversão de data para segundos e de volta (`Data.h`), com testes.

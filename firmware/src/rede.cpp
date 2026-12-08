@@ -28,7 +28,6 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_random.h>
-#include <sys/time.h>
 #include <time.h>
 
 #include "pagina_gz.h"
@@ -197,8 +196,6 @@ static void tratarHora() {
   if (!lerCorpo(doc)) return;
   const int64_t novo = doc["agora"] | 0LL;
   if (novo < HORA_MINIMA_VALIDA) return erro(400, "hora invalida");
-  const int64_t antigo = time(nullptr);
-  const int64_t delta = novo - antigo;
   if (doc["fuso_min"].is<int>()) {
     const int fuso = doc["fuso_min"];
     if (fuso >= -720 && fuso <= 840 && fuso != config.fuso_min) {
@@ -206,18 +203,7 @@ static void tratarHora() {
       salvarConfig();
     }
   }
-  // Só mexe no relógio se estiver errado por mais de 1 min.
-  if (delta > 60 || delta < -60) {
-    if (antigo < HORA_MINIMA_VALIDA) {
-      // primeira vez com hora real: as leituras antigas ganham hora
-      descarregarPendentes();
-      if (Historico* h = abrirHistorico()) h->corrigirHora(delta);
-      corrigirHoraPendentes(delta);
-    }
-    struct timeval tv{static_cast<time_t>(novo), 0};
-    settimeofday(&tv, nullptr);
-    relogioAcertado(delta);
-  }
+  acertarRelogio(novo);
   JsonDocument resp;
   resp["ok"] = true;
   responderJson(200, resp);
