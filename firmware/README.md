@@ -28,11 +28,11 @@ No módulo ZS-042, o mais comum, use uma pilha LIR2032 ou tire o resistor de 200
 | Bateria | 3 | divisor: bateria → 1 MΩ → GPIO 3 → 1 MΩ → GND, com 100 nF do GPIO 3 ao GND |
 | RTC DS3231, SDA / SCL | 6 / 7 | direto nos pinos |
 | RTC DS3231, VCC | 20 | o pino alimenta o RTC só para ler ou gravar a hora; no resto do tempo ele usa a pilha CR2032 |
-| Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND, com 100 kΩ do GPIO 1 ao 3,3 V |
+| Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND (o firmware liga o pull-up interno) |
 
 Só a sonda vai enterrada. O módulo com o LM393 fica dentro da caixa, e o cabo da sonda passa por um prensa-cabo. Para usar o sensor capacitivo, acrescente `-DJDB_SENSOR_CAPACITIVO` em `build_flags` no `platformio.ini`.
 
-Alimentação: 18650 → regulador de baixo consumo (HT7333 ou MCP1700) → pino 3V3 da placa. Painel de 6 V e 2 W → CN3791 → bateria. Na ESP32-C3 SuperMini, os pinos estão em `include/pinos.h`.
+Alimentação: painel → CN3791 → pacote 18650 1S com BMS → pino 5V da placa (o regulador da própria placa faz os 3,3 V). Nunca ligue o USB com a bateria no pino 5V. Detalhes em [`docs/montagem.md`](../docs/montagem.md). Na ESP32-C3 SuperMini, os pinos estão em `include/pinos.h`.
 
 ## Como compilar e gravar
 
