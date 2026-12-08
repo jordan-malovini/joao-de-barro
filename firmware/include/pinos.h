@@ -16,6 +16,9 @@ constexpr uint8_t PINO_SENSOR = 3;        // saída AOUT do sensor capacitivo (A
 constexpr uint8_t PINO_BATERIA = 1;       // meio do divisor 1 MΩ + 1 MΩ (ADC1_CH1)
 constexpr uint8_t PINO_LIGA_SENSOR = 10;  // alimenta o sensor só durante a leitura
 constexpr uint8_t PINO_ACORDAR = 5;       // reed switch + botão, em paralelo, para o GND
+constexpr uint8_t PINO_SDA = 6;           // RTC DS3231
+constexpr uint8_t PINO_SCL = 7;
+constexpr uint8_t PINO_LIGA_RTC = 4;      // VCC do DS3231, ligado só para ler/gravar a hora
 constexpr int8_t PINO_LED = 8;            // LED azul da SuperMini (liga em LOW)
 constexpr bool LED_LIGA_EM_BAIXO = true;
 #else  // ESP32-C6 (padrão)
@@ -23,6 +26,9 @@ constexpr uint8_t PINO_SENSOR = 2;        // ADC1_CH2
 constexpr uint8_t PINO_BATERIA = 3;       // ADC1_CH3
 constexpr uint8_t PINO_LIGA_SENSOR = 19;
 constexpr uint8_t PINO_ACORDAR = 1;       // LP GPIO1
+constexpr uint8_t PINO_SDA = 6;           // RTC DS3231
+constexpr uint8_t PINO_SCL = 7;
+constexpr uint8_t PINO_LIGA_RTC = 20;     // VCC do DS3231, ligado só para ler/gravar a hora
 constexpr int8_t PINO_LED = -1;           // -1 = sem LED (no DevKitC o LED é RGB, no GPIO 8)
 constexpr bool LED_LIGA_EM_BAIXO = false;
 #endif

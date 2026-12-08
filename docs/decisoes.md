@@ -6,7 +6,7 @@
 - Rede modular, sem limite fixo de nós.
 - Off-grid: placa solar carregando bateria.
 - Leitura a cada 30 min, ajustável.
-- RTC só no receptor.
+- RTC só no receptor (na rede LoRa; o protótipo de um ponto tem RTC próprio).
 - Dois sensores separados por ponto de referência (nó aceita 1 ou 2).
 - Começar com repetidor sempre ligado.
 
@@ -18,6 +18,8 @@
 - Energia do protótipo: 18650, painel de 6 V e 2 W, carregador CN3791.
 - Wi-Fi do protótipo: ímã, botão e janelas fixas. Testar o Wi-Fi sempre ligado depois.
 - Primeira cultura do protótipo: café gotejado, sensor a 20 cm.
+- RTC DS3231 no próprio nó do protótipo, alimentado por um pino só na hora de ler (o relógio interno do ESP erra minutos por dia no deep sleep).
+- Menos peças possível: sem transistor, sem capacitores, regulador da própria placa, bateria em pacote 1S com plug.
 - Página simples, no estilo visual do Sabiá, pensada para o produtor.
 
 ## Proposto, a confirmar
