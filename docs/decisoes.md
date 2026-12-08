@@ -25,12 +25,13 @@
 ## Proposto, a confirmar
 
 - Receptor da primeira versão na tomada, em lugar com Wi-Fi.
-- Formato do pacote.
+- Formato do pacote: 16 bytes, igual no ESP-NOW e no LoRa ([comunicação com o Sabiá](comunicacao-sabia.md)).
+- Comunicação com o Sabiá: ESP-NOW direto primeiro, LoRa com receptor quando ficar longe. O Sabiá decide a rega e o solo só economiza água ([proposta](comunicacao-sabia.md)).
 
 ## Pendente
 
 - Placa e rádio da rede LoRa (o protótipo usa a ESP32-C6).
 - Segundo sensor a 40 cm no protótipo (o firmware v0.1 lê um sensor).
 - Como o receptor guarda e mostra os dados.
-- Como o Sabiá e o João-de-Barro vão conversar.
+- Testar o alcance do ESP-NOW no café antes de fechar a comunicação com o Sabiá.
 - Licença do repositório.

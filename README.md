@@ -24,6 +24,7 @@ Protótipo v0.1: um ponto de medição com ESP32-C6, sem rádio, com página loc
 - [Arquitetura](docs/arquitetura.md)
 - [Hardware](docs/hardware.md)
 - [Consumo e energia](docs/consumo.md)
+- [Comunicação com o Sabiá (proposta)](docs/comunicacao-sabia.md)
 - [Decisões e pendências](docs/decisoes.md)
 - [Diário de bordo](docs/diario/)
 
