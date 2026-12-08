@@ -10,7 +10,9 @@ Cuidados: conferir se é a versão de 915 MHz, nunca transmitir sem antena, veri
 
 ## Sensor de solo
 
-- Bancada: capacitivo barato.
+- Protótipo (decidido em 2026-12-08): sensor resistivo com sonda anticorrosiva, módulo LM393 com saídas AO e DO, 3,3–12 V. Só a sonda vai enterrada; o módulo fica na caixa.
+- Cuidado com o resistivo: a sonda corrói enquanto passa corrente pela terra. O firmware só alimenta o sensor por ~80 ms a cada leitura (~4 s por dia). Acompanhar a sonda nas primeiras semanas e anotar no diário.
+- Alternativa suportada pelo firmware: capacitivo v2.0.
 - Campo: industrial RS485, com conversor RS485 e fonte elevadora ligada só na leitura.
 - Futuro: sonda de perfil (vários níveis num tubo).
 - Cada tipo de solo precisa de calibração própria.

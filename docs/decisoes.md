@@ -13,7 +13,8 @@
 ## Decidido (2026-12-08)
 
 - Protótipo v0.1 com um ponto, sem rádio: página local pelo Wi-Fi da placa.
-- Placa do protótipo: ESP32-C6. Sensor capacitivo v2.0 na bancada e no protótipo.
+- Placa do protótipo: ESP32-C6.
+- Sensor do protótipo: resistivo com sonda anticorrosiva (já protegido para enterrar). O capacitivo v2.0 fica como alternativa.
 - Energia do protótipo: 18650, painel de 6 V e 2 W, carregador CN3791.
 - Wi-Fi do protótipo: ímã, botão e janelas fixas. Testar o Wi-Fi sempre ligado depois.
 - Primeira cultura do protótipo: café gotejado, sensor a 20 cm.
