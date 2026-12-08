@@ -24,7 +24,7 @@ Na primeira conexão, a página manda a hora do celular para o ESP. Assim ele ac
 | Módulo do sensor, VCC | 19 | o pino alimenta o sensor só durante a leitura |
 | Módulo do sensor, GND | GND | |
 | Bateria | 3 | divisor: bateria → 1 MΩ → GPIO 3 → 1 MΩ → GND, com 100 nF do GPIO 3 ao GND |
-| Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND, com 100 kΩ do GPIO 1 ao 3,3 V |
+| Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND (o firmware liga o pull-up interno) |
 
 Só a sonda vai enterrada. O módulo com o LM393 fica dentro da caixa, e o cabo da sonda passa por um prensa-cabo. Para usar o sensor capacitivo, acrescente `-DJDB_SENSOR_CAPACITIVO` em `build_flags` no `platformio.ini`.
 

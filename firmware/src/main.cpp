@@ -46,7 +46,7 @@ static Leitura medirSeForHora(bool forcar) {
 
 static void configurarPinoAcordar() {
   // Ímã (reed switch) e botão ficam em paralelo, ligando o pino ao GND.
-  // Use também um resistor de 100 kΩ do pino para o 3,3 V.
+  // O pull-up interno do pino basta; um resistor externo de 100 kΩ é opcional.
 #if defined(JDB_PLACA_C3)
   gpio_pullup_en(static_cast<gpio_num_t>(PINO_ACORDAR));
   esp_deep_sleep_enable_gpio_wakeup(1ULL << PINO_ACORDAR, ESP_GPIO_WAKEUP_GPIO_LOW);
