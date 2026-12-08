@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EE">
+<title>João de Barro</title>
+<style>
+/* Mesmas cores e componentes do SABIÁ, para os projetos terem a mesma cara. */
+:root{
+  --fundo:#F6F4EE; --cartao:#FFFFFF; --texto:#1B2A22; --suave:#55635B; --borda:#DDD8C9;
+  --trilho:#E6E2D6; --destaque:#2F6B4F; --destaque-escuro:#1F4D38; --chip:#E3EFE8;
+  --agua:#2B6CA3; --agua-fundo:#E1ECF6; --calor:#B7791F; --alerta:#B54708; --alerta-fundo:#FEF0C7;
+  --erro:#B42318; --erro-fundo:#FEE4E2; --raio:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--texto);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.35}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+.oculto{display:none!important}
+.suave{color:var(--suave)}
+.pequeno{font-size:12px}
+.conteudo{padding:max(16px, env(safe-area-inset-top)) 16px 32px;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.marca{font-size:22px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+.marca svg{width:34px;height:34px;flex:none}
+.subtitulo{margin-top:2px}
+.cartao{background:var(--cartao);border-radius:var(--raio);padding:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:6px 10px;border-radius:999px;
+  background:var(--chip);color:var(--destaque-escuro);border:0;min-height:32px}
+.chip .ponto{width:8px;height:8px;border-radius:50%;background:currentColor}
+.chip.alerta{background:var(--alerta-fundo);color:var(--alerta)}
+.chip.erro{background:var(--erro-fundo);color:var(--erro)}
+.btn{min-height:48px;padding:0 16px;border-radius:10px;border:0;background:var(--destaque);color:#fff;font-weight:600;font-size:15px}
+.btn.contorno{background:transparent;border:2px solid var(--destaque);color:var(--destaque)}
+.btn.perigo{background:var(--erro)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.titulo-secao{font-size:16px;font-weight:600}
+.linha-botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Estado do solo: a cor e a frase dizem o que fazer */
+.estado{border-radius:16px;padding:22px 16px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:8px;background:var(--suave)}
+.estado .palavra{font-size:40px;font-weight:800;letter-spacing:1px}
+.estado .frase{font-size:18px;font-weight:500}
+.estado .numero{font-size:14px;opacity:.9}
+.estado.ideal{background:var(--destaque)}
+.estado.encharcado{background:var(--agua)}
+.estado.atencao{background:var(--alerta)}
+.estado.critico{background:var(--erro)}
+
+.grafico svg{width:100%;height:auto;display:block}
+.legenda{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.legenda span{display:inline-flex;align-items:center;gap:6px}
+.legenda i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.info{display:flex;justify-content:space-between;gap:12px;align-items:center}
+
+/* Ajustes */
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo input{min-height:44px;border:1px solid var(--borda);border-radius:10px;padding:0 12px;background:#fff}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grade3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.aviso{padding:10px 12px;border-radius:10px;background:var(--alerta-fundo);color:var(--alerta)}
+.aviso.ok{background:var(--chip);color:var(--destaque-escuro)}
+.secao{display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<main class="conteudo">
+  <header class="topo">
+    <div>
+      <div class="marca">
+        <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#F1E3CF"/><path d="M6 26c0-8 5-14 11-14s11 6 11 14z" fill="#B7791F"/><path d="M13 26c0-3 1.8-5 4-5s4 2 4 5z" fill="#5A3A12"/><path d="M6 26h22" stroke="#5A3A12" stroke-width="2" stroke-linecap="round"/></svg>
+        JOÃO DE BARRO
+      </div>
+      <p class="suave pequeno subtitulo" id="local">Umidade do solo</p>
+    </div>
+    <span class="chip" id="chip"><span class="ponto"></span><span id="chipTexto">Conectado</span></span>
+  </header>
+
+  <!-- Tela principal -->
+  <section id="telaPainel" class="secao">
+    <div class="estado" id="estado">
+      <div class="palavra" id="palavra">...</div>
+      <div class="frase" id="frase">Lendo o sensor</div>
+      <div class="numero" id="numero"></div>
+    </div>
+    <div class="info">
+      <span class="suave" id="quando">Última leitura: -</span>
+      <button class="chip" id="btnLer">Ler agora</button>
+    </div>
+    <div class="cartao grafico">
+      <div class="info"><span class="titulo-secao">Últimos 7 dias</span><span class="suave pequeno" id="faixa"></span></div>
+      <div id="grafico"></div>
+      <div class="legenda suave pequeno">
+        <span><i style="background:var(--agua)"></i>Encharcado</span>
+        <span><i style="background:var(--destaque)"></i>Ideal</span>
+        <span><i style="background:var(--calor)"></i>Atenção</span>
+        <span><i style="background:var(--erro)"></i>Crítico</span>
+      </div>
+    </div>
+    <div class="cartao info">
+      <span>Bateria: <strong id="bateria">-</strong></span>
+      <span class="suave pequeno" id="desliga"></span>
+    </div>
+    <div class="linha-botoes">
+      <a class="btn contorno" href="/historico.csv" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar dados</a>
+      <button class="btn contorno" id="btnAjustes">Ajustes</button>
+    </div>
+  </section>
+
+  <!-- Entrar nos ajustes -->
+  <section id="telaEntrar" class="secao oculto">
+    <h2 class="titulo-secao">Ajustes</h2>
+    <div class="cartao secao">
+      <label class="campo">Senha<input type="password" id="senha" autocomplete="current-password"></label>
+      <div class="aviso oculto" id="erroSenha"></div>
+      <div class="linha-botoes">
+        <button class="btn contorno" data-voltar>Voltar</button>
+        <button class="btn" id="btnEntrar">Entrar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ajustes -->
+  <section id="telaAjustes" class="secao oculto">
+    <h2 class="titulo-secao">Ajustes</h2>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Ponto de medição</span>
+      <label class="campo">Nome<input id="cNome" maxlength="31"></label>
+      <div class="grade">
+        <label class="campo">Cultura<input id="cCultura" maxlength="23"></label>
+        <label class="campo">Profundidade (cm)<input id="cProf" type="number" min="1" max="200"></label>
+      </div>
+    </div>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Calibração do sensor</span>
+      <p class="suave pequeno">Com o sensor no solo seco ao ar, toque em "Solo seco". Com o solo encharcado, toque em "Solo molhado".</p>
+      <div class="grade">
+        <label class="campo">Seco (mV)<input id="cSeco" type="number"></label>
+        <label class="campo">Molhado (mV)<input id="cMolhado" type="number"></label>
+      </div>
+      <div class="linha-botoes">
+        <button class="btn contorno" data-calibrar="seco">Solo seco</button>
+        <button class="btn contorno" data-calibrar="molhado">Solo molhado</button>
+      </div>
+    </div>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Limites (%)</span>
+      <div class="grade3">
+        <label class="campo">Crítico abaixo de<input id="cCritico" type="number" step="0.5"></label>
+        <label class="campo">Atenção abaixo de<input id="cAtencao" type="number" step="0.5"></label>
+        <label class="campo">Encharcado acima de<input id="cEncharcado" type="number" step="0.5"></label>
+      </div>
+    </div>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Leituras e Wi-Fi</span>
+      <div class="grade">
+        <label class="campo">Ler a cada (min)<input id="cIntervalo" type="number" min="5" max="240"></label>
+        <label class="campo">Wi-Fi após o ímã (min)<input id="cTempoAp" type="number" min="1" max="60"></label>
+      </div>
+      <p class="suave pequeno">Janelas em que o Wi-Fi liga sozinho (duração 0 desliga a janela):</p>
+      <div class="grade" id="janelas"></div>
+    </div>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Senhas</span>
+      <div class="grade">
+        <label class="campo">Nova senha dos ajustes<input id="cSenhaAjustes" type="password" placeholder="sem mudança"></label>
+        <label class="campo">Nova senha do Wi-Fi<input id="cSenhaWifi" type="password" placeholder="mínimo 8"></label>
+      </div>
+    </div>
+
+    <div class="aviso oculto" id="msgAjustes"></div>
+    <div class="linha-botoes">
+      <button class="btn contorno" data-voltar>Voltar</button>
+      <button class="btn" id="btnSalvar">Salvar</button>
+    </div>
+    <button class="btn perigo" id="btnLimpar">Apagar histórico</button>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const FRASES = {
+  encharcado: ["ENCHARCADO", "Solo com água demais. Não irrigue."],
+  ideal:      ["IDEAL", "Solo com água boa para a planta."],
+  atencao:    ["ATENÇÃO", "O solo está secando. Programe a irrigação."],
+  critico:    ["CRÍTICO", "Solo seco. Irrigue o quanto antes."]
+};
+const BATERIA = {boa: "boa", media: "média", fraca: "fraca, verifique o painel"};
+let estado = null, token = "";
+
+async function api(caminho, corpo) {
+  const opcoes = corpo === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(corpo)};
+  if (token) opcoes.headers = Object.assign(opcoes.headers || {}, {"X-Token": token});
+  const r = await fetch(caminho, opcoes);
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.erro || ("erro " + r.status));
+  return dados;
+}
+
+function conexao(ok) {
+  $("chip").className = ok ? "chip" : "chip erro";
+  $("chipTexto").textContent = ok ? "Conectado" : "Sem conexão";
+}
+
+function ha(segundos) {
+  if (segundos < 90) return "agora há pouco";
+  const min = Math.round(segundos / 60);
+  if (min < 60) return "há " + min + " min";
+  const h = Math.round(min / 60);
+  return h < 48 ? "há " + h + " h" : "há " + Math.round(h / 24) + " dias";
+}
+
+function mostrarEstado(e) {
+  estado = e;
+  $("local").textContent = [e.nome, e.cultura, "sensor a " + e.profundidade_cm + " cm"].filter(Boolean).join(" · ");
+  const l = e.leitura;
+  if (!l) {
+    $("palavra").textContent = "SEM LEITURA";
+    $("frase").textContent = "Toque em \"Ler agora\".";
+    return;
+  }
+  const [palavra, frase] = FRASES[l.estado] || ["?", ""];
+  $("estado").className = "estado " + l.estado;
+  $("palavra").textContent = palavra;
+  $("frase").textContent = frase;
+  $("numero").textContent = "Umidade: " + l.umidade.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " %";
+  $("quando").textContent = "Última leitura: " + (e.hora_valida ? ha(e.agora - l.tempo) : "hora ainda não acertada");
+  $("bateria").textContent = BATERIA[l.bateria] || l.bateria;
+  $("desliga").textContent = "Wi-Fi desliga em " + Math.max(1, Math.round(e.desliga_em_s / 60)) + " min sem uso";
+}
+
+function desenharGrafico(pontos) {
+  const L = estado ? estado.limites : {encharcado: 85, atencao: 45, critico: 30};
+  const W = 520, H = 200, esq = 34, dir = 8, cima = 8, baixo = 24;
+  const largura = W - esq - dir, altura = H - cima - baixo;
+  const agora = estado ? estado.agora : Date.now() / 1000;
+  const t0 = agora - 7 * 86400;
+  const X = t => esq + (t - t0) / (agora - t0) * largura;
+  const Y = u => cima + (100 - u) / 100 * altura;
+  const faixa = (de, ate, cor) => `<rect x="${esq}" y="${Y(ate)}" width="${largura}" height="${Y(de) - Y(ate)}" fill="${cor}" opacity=".14"/>`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Umidade dos últimos 7 dias">`;
+  s += faixa(L.encharcado, 100, "#2B6CA3") + faixa(L.atencao, L.encharcado, "#2F6B4F") +
+       faixa(L.critico, L.atencao, "#B7791F") + faixa(0, L.critico, "#B42318");
+  for (const u of [0, 50, 100]) s += `<text x="${esq - 6}" y="${Y(u) + 4}" text-anchor="end" font-size="11" fill="#55635B">${u}</text>`;
+  const fuso = new Date().getTimezoneOffset() * 60;
+  for (let d = 0; d <= 7; d++) {
+    const t = Math.floor((agora - fuso) / 86400 - 7 + d) * 86400 + fuso;
+    if (t < t0) continue;
+    const dia = new Date(t * 1000).toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "");
+    s += `<line x1="${X(t)}" x2="${X(t)}" y1="${cima}" y2="${H - baixo}" stroke="#DDD8C9"/>`;
+    s += `<text x="${X(t) + 3}" y="${H - 8}" font-size="11" fill="#55635B">${dia}</text>`;
+  }
+  const visiveis = pontos.filter(p => p[0] >= t0);
+  if (visiveis.length > 1) {
+    const caminho = visiveis.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1] / 10).toFixed(1)).join("");
+    s += `<path d="${caminho}" fill="none" stroke="#1B2A22" stroke-width="2" stroke-linejoin="round"/>`;
+  } else {
+    s += `<text x="${esq + largura / 2}" y="${cima + altura / 2}" text-anchor="middle" font-size="13" fill="#55635B">Ainda sem leituras suficientes</text>`;
+  }
+  $("grafico").innerHTML = s + "</svg>";
+  if (visiveis.length) {
+    const us = visiveis.map(p => p[1] / 10);
+    $("faixa").textContent = "mín " + Math.min(...us).toFixed(0) + " % · máx " + Math.max(...us).toFixed(0) + " %";
+  }
+}
+
+async function atualizar() {
+  try {
+    mostrarEstado(await api("/api/estado"));
+    conexao(true);
+    const h = await api("/api/historico?dias=7");
+    desenharGrafico(h.pontos || []);
+  } catch (e) {
+    conexao(false);
+  }
+}
+
+// O celular sabe a hora certa: acerta o relógio do ESP sem precisar de RTC.
+async function acertarHora() {
+  try {
+    await api("/api/hora", {agora: Math.floor(Date.now() / 1000), fuso_min: -new Date().getTimezoneOffset()});
+  } catch (e) {}
+}
+
+function tela(nome) {
+  for (const t of ["telaPainel", "telaEntrar", "telaAjustes"]) $(t).classList.toggle("oculto", t !== nome);
+  window.scrollTo(0, 0);
+}
+
+function aviso(id, texto, ok) {
+  const el = $(id);
+  el.textContent = texto;
+  el.className = "aviso" + (ok ? " ok" : "") + (texto ? "" : " oculto");
+}
+
+function hhmm(min) { return String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0"); }
+
+function preencherAjustes(c) {
+  $("cNome").value = c.nome; $("cCultura").value = c.cultura; $("cProf").value = c.profundidade_cm;
+  $("cSeco").value = c.seco_mV; $("cMolhado").value = c.molhado_mV;
+  $("cCritico").value = c.critico; $("cAtencao").value = c.atencao; $("cEncharcado").value = c.encharcado;
+  $("cIntervalo").value = c.intervalo_min; $("cTempoAp").value = c.tempo_ap_min;
+  $("janelas").innerHTML = c.janelas.map((j, i) =>
+    `<label class="campo">Início ${i + 1}<input type="time" data-inicio="${i}" value="${hhmm(j.inicio_min)}"></label>` +
+    `<label class="campo">Duração ${i + 1} (min)<input type="number" min="0" max="720" data-duracao="${i}" value="${j.duracao_min}"></label>`).join("");
+}
+
+async function abrirAjustes() {
+  try {
+    preencherAjustes(await api("/api/config"));
+    aviso("msgAjustes", "");
+    tela("telaAjustes");
+  } catch (e) {
+    token = "";
+    tela("telaEntrar");
+  }
+}
+
+$("btnLer").onclick = async () => {
+  $("btnLer").disabled = true;
+  try { await api("/api/ler", {}); await atualizar(); } catch (e) {}
+  $("btnLer").disabled = false;
+};
+$("btnAjustes").onclick = () => token ? abrirAjustes() : tela("telaEntrar");
+document.querySelectorAll("[data-voltar]").forEach(b => b.onclick = () => { tela("telaPainel"); atualizar(); });
+
+$("btnEntrar").onclick = async () => {
+  try {
+    token = (await api("/api/entrar", {senha: $("senha").value})).token;
+    $("senha").value = "";
+    aviso("erroSenha", "");
+    abrirAjustes();
+  } catch (e) { aviso("erroSenha", e.message === "senha errada" ? "Senha errada." : e.message); }
+};
+
+document.querySelectorAll("[data-calibrar]").forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  try {
+    const r = await api("/api/calibrar", {ponto: b.dataset.calibrar});
+    $("cSeco").value = r.seco_mV; $("cMolhado").value = r.molhado_mV;
+    aviso("msgAjustes", r.aviso || ("Leitura gravada: " + r.mV + " mV."), !r.aviso);
+  } catch (e) { aviso("msgAjustes", e.message); }
+  b.disabled = false;
+});
+
+$("btnSalvar").onclick = async () => {
+  const num = id => Number($(id).value);
+  const janelas = [0, 1, 2].map(i => {
+    const [h, m] = (document.querySelector(`[data-inicio="${i}"]`).value || "00:00").split(":").map(Number);
+    return {inicio_min: h * 60 + m, duracao_min: Number(document.querySelector(`[data-duracao="${i}"]`).value)};
+  });
+  const corpo = {
+    nome: $("cNome").value, cultura: $("cCultura").value, profundidade_cm: num("cProf"),
+    seco_mV: num("cSeco"), molhado_mV: num("cMolhado"),
+    critico: num("cCritico"), atencao: num("cAtencao"), encharcado: num("cEncharcado"),
+    intervalo_min: num("cIntervalo"), tempo_ap_min: num("cTempoAp"), janelas
+  };
+  if ($("cSenhaAjustes").value) corpo.senha_ajustes = $("cSenhaAjustes").value;
+  if ($("cSenhaWifi").value) corpo.senha_wifi = $("cSenhaWifi").value;
+  try {
+    await api("/api/config", corpo);
+    $("cSenhaAjustes").value = ""; $("cSenhaWifi").value = "";
+    aviso("msgAjustes", "Ajustes salvos." + (corpo.senha_wifi ? " A nova senha do Wi-Fi vale na próxima vez que ele ligar." : ""), true);
+  } catch (e) { aviso("msgAjustes", e.message); }
+};
+
+$("btnLimpar").onclick = async () => {
+  if ($("btnLimpar").dataset.confirmar !== "1") {
+    $("btnLimpar").dataset.confirmar = "1";
+    $("btnLimpar").textContent = "Toque de novo para apagar tudo";
+    return;
+  }
+  try { await api("/api/limpar", {}); aviso("msgAjustes", "Histórico apagado.", true); }
+  catch (e) { aviso("msgAjustes", e.message); }
+  $("btnLimpar").dataset.confirmar = "";
+  $("btnLimpar").textContent = "Apagar histórico";
+};
+
+acertarHora().then(atualizar);
+setInterval(atualizar, 30000);
+</script>
+</body>
+</html>

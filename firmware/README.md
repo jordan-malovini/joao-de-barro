@@ -1,3 +1,59 @@
 # firmware
 
-Ainda vazio: fase de projeto.
+**Protótipo v0.1: um ponto, sem rádio.** A placa mede e mostra os dados numa página local, pelo Wi-Fi da própria placa. A rede LoRa com receptor (ver [arquitetura](../docs/arquitetura.md)) vem depois e vai aproveitar a lógica de `lib/Medicao/`.
+
+Placa: ESP32-C6. Sensor: capacitivo v2.0. Energia: 18650, painel de 6 V e 2 W e carregador CN3791.
+
+## Como funciona
+
+O ESP passa quase o tempo todo dormindo. A cada 30 min ele acorda, liga o sensor, mede a umidade, guarda a leitura e volta a dormir. O Wi-Fi só liga em três casos:
+
+- **Ímã ou botão:** encostar o ímã na caixa (reed switch) ou apertar o botão liga o Wi-Fi por 5 min.
+- **Janelas fixas:** 7h00–7h30 e 17h00–17h30, por padrão.
+- **Bateria ligada:** ao ligar a bateria, o Wi-Fi fica 5 min no ar, para a instalação.
+
+Com o Wi-Fi ligado, o celular conecta na rede `JoaoDeBarro-Ponto-1` (senha padrão `joaodebarro`), e a página abre sozinha. Ela mostra o estado do solo (Encharcado, Ideal, Atenção ou Crítico) com uma frase do que fazer, o gráfico dos últimos 7 dias, a bateria e um botão para baixar o histórico em CSV. Os ajustes ficam atrás de senha (padrão `joao1234`).
+
+Na primeira conexão, a página manda a hora do celular para o ESP. Assim ele acerta o relógio sem precisar de um módulo RTC. As leituras feitas antes disso ganham a hora certa automaticamente.
+
+## Ligações (ESP32-C6)
+
+| Função | GPIO | Ligação |
+| --- | --- | --- |
+| Sensor capacitivo, saída AOUT | 2 | direto no pino |
+| Sensor capacitivo, VCC | 19 | o pino alimenta o sensor só durante a leitura |
+| Sensor capacitivo, GND | GND | |
+| Bateria | 3 | divisor: bateria → 1 MΩ → GPIO 3 → 1 MΩ → GND, com 100 nF do GPIO 3 ao GND |
+| Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND, com 100 kΩ do GPIO 1 ao 3,3 V |
+
+Alimentação: 18650 → regulador de baixo consumo (HT7333 ou MCP1700) → pino 3V3 da placa. Painel de 6 V e 2 W → CN3791 → bateria. Na ESP32-C3 SuperMini, os pinos estão em `include/pinos.h`.
+
+## Como compilar e gravar
+
+O firmware usa o **PlatformIO** (extensão do VS Code), igual ao Sabiá. Abra esta pasta (`firmware/`) no VS Code.
+
+```
+pio run -e esp32c6 -t upload     grava na ESP32-C6
+pio test -e native               roda os testes da lógica no computador
+pio device monitor               mostra as leituras no monitor serial
+```
+
+A primeira compilação baixa a plataforma pioarduino (Arduino 3.x), necessária para o ESP32-C6, e demora alguns minutos.
+
+## Primeiro uso
+
+1. Grave o firmware e ligue a bateria. O Wi-Fi fica no ar por 5 min.
+2. Conecte o celular na rede `JoaoDeBarro-Ponto-1`.
+3. Em **Ajustes**, com o sensor fora da terra e seco, toque em **Solo seco**. Depois, com o sensor num copo de terra encharcada, toque em **Solo molhado**.
+4. Instale o sensor a 20 cm, sob a linha de gotejo, a 10–20 cm do gotejador. Espere 1 a 2 semanas para o solo assentar antes de confiar nos números.
+5. Ajuste os limites dos estados conforme o que você observar no campo. Os limites padrão (crítico 30 %, atenção 45 %, encharcado 85 %) são só um ponto de partida.
+
+## Estrutura
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/` | Programa da placa: sono, leitura, registro e rede |
+| `lib/Medicao/` | Lógica sem hardware: calibração, estados, janelas e histórico |
+| `test/` | Testes da lógica (`pio test -e native`) |
+| `data/index.html` | Página local, embutida no firmware na compilação |
+| `include/pinos.h` | Mapa de pinos da C6 e da C3 |

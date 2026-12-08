@@ -10,6 +10,15 @@
 - Dois sensores separados por ponto de referência (nó aceita 1 ou 2).
 - Começar com repetidor sempre ligado.
 
+## Decidido (2026-12-08)
+
+- Protótipo v0.1 com um ponto, sem rádio: página local pelo Wi-Fi da placa.
+- Placa do protótipo: ESP32-C6. Sensor capacitivo v2.0 na bancada e no protótipo.
+- Energia do protótipo: 18650, painel de 6 V e 2 W, carregador CN3791.
+- Wi-Fi do protótipo: ímã, botão e janelas fixas. Testar o Wi-Fi sempre ligado depois.
+- Primeira cultura do protótipo: café gotejado, sensor a 20 cm.
+- Página simples, no estilo visual do Sabiá, pensada para o produtor.
+
 ## Proposto, a confirmar
 
 - Receptor da primeira versão na tomada, em lugar com Wi-Fi.
@@ -17,7 +26,8 @@
 
 ## Pendente
 
-- Modelos das placas e do sensor.
+- Placa e rádio da rede LoRa (o protótipo usa a ESP32-C6).
+- Segundo sensor a 40 cm no protótipo (o firmware v0.1 lê um sensor).
 - Como o receptor guarda e mostra os dados.
 - Como o Sabiá e o João-de-Barro vão conversar.
 - Licença do repositório.

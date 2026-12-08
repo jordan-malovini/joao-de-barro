@@ -16,3 +16,6 @@ Thumbs.db
 __pycache__/
 .venv/
 dados/
+
+# Página gerada na compilação (embutir_pagina.py)
+firmware/include/pagina_gz.h
