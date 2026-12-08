@@ -1,8 +1,10 @@
-// JOÃO DE BARRO - leitura do sensor capacitivo e da bateria.
+// JOÃO DE BARRO - leitura do sensor de solo e da bateria.
 //
 // O sensor só recebe energia durante a leitura: liga, espera estabilizar,
 // tira 16 amostras, usa a mediana e desliga. Assim ele não gasta nada
-// enquanto o ESP dorme.
+// enquanto o ESP dorme e, no resistivo, a sonda corrói bem menos (a corrosão
+// acontece enquanto passa corrente pela terra). Tempo de espera e calibração
+// padrão de cada tipo de sensor: include/pinos.h.
 
 #include <time.h>
 
@@ -11,14 +13,13 @@
 
 namespace jdb {
 
-static constexpr uint32_t ESPERA_SENSOR_MS = 200;
 static constexpr size_t AMOSTRAS = 16;
 
 static uint16_t lerMediana(uint8_t pino) {
   uint16_t a[AMOSTRAS];
   for (size_t i = 0; i < AMOSTRAS; i++) {
     a[i] = static_cast<uint16_t>(analogReadMilliVolts(pino));
-    delay(2);
+    delay(1);
   }
   return mediana(a, AMOSTRAS);
 }

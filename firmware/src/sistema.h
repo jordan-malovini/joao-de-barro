@@ -6,6 +6,7 @@
 #include "Historico.h"
 #include "Janelas.h"
 #include "Medicao.h"
+#include "pinos.h"
 
 namespace jdb {
 
@@ -15,7 +16,7 @@ struct Config {
   char nome[32] = "Ponto 1";
   char cultura[24] = "Café";
   uint16_t profundidade_cm = 20;
-  Calibracao cal{2600, 1100};          // ajustar com "Solo seco" e "Solo molhado"
+  Calibracao cal{SECO_PADRAO_mV, MOLHADO_PADRAO_mV};  // ajustar com "Solo seco" e "Solo molhado"
   Limites lim{85.0f, 45.0f, 30.0f};    // ponto de partida; ajustar no campo
   uint16_t intervalo_min = 30;         // entre leituras
   Janela janelas[MAX_JANELAS] = {{7 * 60, 30}, {17 * 60, 30}, {0, 0}};

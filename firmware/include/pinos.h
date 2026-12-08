@@ -29,3 +29,20 @@ constexpr bool LED_LIGA_EM_BAIXO = false;
 
 // Divisor da bateria: 1 MΩ em cima e 1 MΩ embaixo, com 100 nF no pino.
 constexpr float DIVISOR_BATERIA = 2.0f;
+
+// Tipo de sensor de solo.
+//  - Padrão: resistivo com sonda anticorrosiva (módulo com LM393, saída AO).
+//    Ligue a saída AO no PINO_SENSOR; a saída DO não é usada.
+//  - Capacitivo v1.2/v2.0: compile com -DJDB_SENSOR_CAPACITIVO.
+// Nos dois, a tensão sobe quando o solo seca.
+#if defined(JDB_SENSOR_CAPACITIVO)
+constexpr uint32_t ESPERA_SENSOR_MS = 200;  // o oscilador do capacitivo demora a firmar
+constexpr uint16_t SECO_PADRAO_mV = 2600;
+constexpr uint16_t MOLHADO_PADRAO_mV = 1100;
+#else
+// Resistivo: a leitura firma rápido. Quanto menos tempo a sonda fica
+// energizada, menos ela corrói (48 leituras x ~80 ms = ~4 s por dia).
+constexpr uint32_t ESPERA_SENSOR_MS = 40;
+constexpr uint16_t SECO_PADRAO_mV = 3100;
+constexpr uint16_t MOLHADO_PADRAO_mV = 1300;
+#endif
