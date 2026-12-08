@@ -98,6 +98,9 @@ void setup() {
   const esp_sleep_wakeup_cause_t causa = esp_sleep_get_wakeup_cause();
   const bool primeiraVez = causa == ESP_SLEEP_WAKEUP_UNDEFINED;
   carregarConfig();
+  // O relógio interno do ESP adianta ou atrasa minutos por dia no deep sleep.
+  // O DS3231 corrige a cada acordada (~10 ms com ele ligado).
+  sincronizarComRtc();
 
   medirSeForHora(primeiraVez);
 
