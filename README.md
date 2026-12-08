@@ -6,7 +6,7 @@ Rede modular de sensores de umidade do solo por rádio, alimentada por placa sol
 
 ## Estado
 
-Fase de projeto: nenhuma peça comprada e nenhum código ainda.
+Protótipo v0.1: um ponto de medição com ESP32-C6, sem rádio, com página local pelo Wi-Fi da placa. Firmware em [`firmware/`](firmware/README.md), ainda não testado na placa. A rede LoRa abaixo é o próximo passo.
 
 ## Como funciona
 
