@@ -1,7 +1,9 @@
-// JOÃO DE BARRO - janelas fixas de Wi-Fi (por exemplo 7h00-7h30 e 17h00-17h30).
+// JOÃO DE BARRO - faixas de horário em que o Wi-Fi fica ligado (por exemplo
+// das 7h00 às 9h00). A página mostra "das HH:MM às HH:MM"; aqui a faixa é
+// guardada como início + duração.
 //
 // Os horários são locais, em minutos desde a meia-noite. Uma janela pode
-// passar da meia-noite (23h50 por 20 min). Duração 0 = janela desligada.
+// passar da meia-noite (das 22h às 6h). Duração 0 = janela desligada.
 #pragma once
 
 #include <stdint.h>
@@ -14,7 +16,7 @@ constexpr uint32_t NENHUMA = 0xFFFFFFFFu;
 
 struct Janela {
   uint16_t inicio_min;   // 0..1439
-  uint16_t duracao_min;  // 0 = desligada, máximo 720
+  uint16_t duracao_min;  // 0 = desligada, máximo 1439 (quase o dia todo)
 };
 
 bool janelaValida(const Janela& j);

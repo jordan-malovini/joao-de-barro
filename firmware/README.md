@@ -9,10 +9,10 @@ Placa: ESP32-C6. Sensor: resistivo com sonda anticorrosiva (módulo LM393, 3,3�
 O ESP passa quase o tempo todo dormindo. A cada 30 min ele acorda, liga o sensor, mede a umidade, guarda a leitura e volta a dormir. O Wi-Fi só liga em três casos:
 
 - **Ímã ou botão:** encostar o ímã na caixa (reed switch) ou apertar o botão liga o Wi-Fi por 5 min.
-- **Janelas fixas:** 7h00–7h30 e 17h00–17h30, por padrão.
+- **Faixas de horário:** o Wi-Fi fica ligado "das HH:MM às HH:MM" (até duas faixas, em Ajustes > Leituras e Wi-Fi). Padrão: 7h00–7h30 e 17h00–17h30. Faixa longa gasta bateria.
 - **Bateria ligada:** ao ligar a bateria, o Wi-Fi fica 5 min no ar, para a instalação.
 
-Com o Wi-Fi ligado, o celular conecta na rede `JoaoDeBarro-Ponto-1` (senha padrão `joaodebarro`), e a página abre sozinha. Ela mostra o estado do solo (Encharcado, Ideal, Atenção ou Crítico) com uma frase do que fazer, o gráfico dos últimos 7 dias, a bateria e um botão para baixar o histórico em CSV. Os ajustes ficam atrás de senha (padrão `joao1234`).
+Com o Wi-Fi ligado, o celular conecta na rede `JoaoDeBarro-Ponto-1` (senha padrão `joaodebarro`), e a página abre sozinha. A página segue o padrão do Sabiá (mesma logo, guias Painel, Histórico e Ajustes embaixo). O Painel mostra o estado do solo (Encharcado, Ideal, Atenção ou Crítico), a umidade, o gráfico de Hoje, 7 dias ou Mês, a bateria e o Wi-Fi. O Histórico tem o resumo por dia e o CSV. Os ajustes ficam atrás de senha (padrão `joao1234`); o celular fica lembrado até a senha mudar ou tocar em "Sair neste celular".
 
 A hora vem do RTC DS3231, que tem pilha própria. O relógio interno do ESP erra alguns minutos por dia no deep sleep, então o firmware confere o DS3231 a cada vez que acorda. A página também manda a hora do celular e grava no DS3231. Sem o DS3231 tudo funciona, só que a hora fica dependendo das visitas. As leituras feitas antes de existir hora certa são corrigidas automaticamente.
 

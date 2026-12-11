@@ -7,7 +7,8 @@
 //  - passou o tempo pedido (ímã/botão: config.tempo_ap_min; janela: até o
 //    fim dela) e não há celular conectado; cada pedido da página renova o
 //    prazo por config.tempo_ap_min;
-//  - ou passaram 30 min sem nenhum pedido, mesmo com celular conectado.
+//  - ou, passado esse tempo, 30 min sem nenhum pedido com celular conectado.
+// Dentro de uma faixa de horário ela fica ligada até o fim da faixa.
 // No modo bancada (MODO_BANCADA) ela nunca desliga sozinha.
 //
 // Endereços (todos em JSON, menos a página e o CSV):
@@ -18,6 +19,8 @@
 //   POST /api/hora             {"agora": s, "fuso_min": -180}  (o celular manda)
 //   POST /api/ler              mede agora
 //   POST /api/entrar           {"senha": "..."} -> {"token": "..."}
+//                              O token fica gravado na placa e vale até a
+//                              senha mudar: o celular guarda e não pede de novo.
 //   GET  /api/config           (token) configuração
 //   POST /api/config           (token) altera a configuração
 //   POST /api/calibrar         (token) {"ponto": "seco"|"molhado"}
@@ -26,6 +29,7 @@
 // O token vai no cabeçalho X-Token.
 
 #include <ArduinoJson.h>
+#include <Preferences.h>
 #include <DNSServer.h>
 #include <Update.h>
 #include <WebServer.h>
@@ -46,7 +50,7 @@ static DNSServer dns;
 static bool ativa = false;
 static uint32_t fimMs = 0;
 static uint32_t ultimoPedidoMs = 0;
-static char token[17] = "";
+static char token[17] = "";  // sessão dos ajustes, gravada na NVS
 
 static const char* const TIPO_JSON = "application/json";
 
@@ -74,6 +78,25 @@ static bool lerCorpo(JsonDocument& doc) {
     return false;
   }
   return true;
+}
+
+static void carregarSessao() {
+  Preferences p;
+  if (p.begin("jdb", true)) {
+    if (p.isKey("sessao")) p.getString("sessao", token, sizeof(token));
+    p.end();
+  }
+}
+
+// Gera um token novo e grava. Os celulares com o token antigo pedem a senha.
+static void novaSessao() {
+  snprintf(token, sizeof(token), "%08lx%08lx", static_cast<unsigned long>(esp_random()),
+           static_cast<unsigned long>(esp_random()));
+  Preferences p;
+  if (p.begin("jdb", false)) {
+    p.putString("sessao", token);
+    p.end();
+  }
 }
 
 static bool autorizado() {
@@ -123,6 +146,10 @@ static void tratarEstado() {
   lim["critico"] = config.lim.critico;
   Leitura l;
   if (ultimaLeitura(l)) preencherLeitura(doc["leitura"].to<JsonObject>(), l);
+  if (Historico* h = abrirHistorico()) {
+    doc["registros"] = h->quantidade();
+    doc["capacidade"] = h->capacidade();
+  }
   responderJson(200, doc);
 }
 
@@ -231,8 +258,7 @@ static void tratarEntrar() {
     delay(800);  // atrapalha quem tenta adivinhar
     return erro(403, "senha errada");
   }
-  snprintf(token, sizeof(token), "%08lx%08lx", static_cast<unsigned long>(esp_random()),
-           static_cast<unsigned long>(esp_random()));
+  if (!token[0]) novaSessao();
   JsonDocument resp;
   resp["token"] = token;
   responderJson(200, resp);
@@ -292,7 +318,10 @@ static void tratarConfigPost() {
       }
     }
   }
-  if (doc["senha_ajustes"].is<const char*>() && strlen(doc["senha_ajustes"]) >= 4)
+  const bool senhaNova = doc["senha_ajustes"].is<const char*>() &&
+                         strlen(doc["senha_ajustes"]) >= 4 &&
+                         strcmp(doc["senha_ajustes"], config.senha_ajustes) != 0;
+  if (senhaNova)
     copiarTexto(nova.senha_ajustes, sizeof(nova.senha_ajustes), doc["senha_ajustes"]);
   if (doc["senha_wifi"].is<const char*>() && strlen(doc["senha_wifi"]) >= 8)
     copiarTexto(nova.senha_wifi, sizeof(nova.senha_wifi), doc["senha_wifi"]);
@@ -309,6 +338,10 @@ static void tratarConfigPost() {
   if (!salvarConfig()) return erro(500, "nao gravou");
   JsonDocument resp;
   resp["ok"] = true;
+  if (senhaNova) {
+    novaSessao();  // os outros celulares precisam da senha nova
+    resp["token"] = token;
+  }
   responderJson(200, resp);
 }
 
@@ -418,6 +451,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     rotas = true;
     const char* cabecalhos[] = {"X-Token"};
     servidor.collectHeaders(cabecalhos, 1);
+    carregarSessao();
     servidor.on("/", HTTP_GET, tratarPagina);
     servidor.on("/api/estado", HTTP_GET, tratarEstado);
     servidor.on("/api/historico", HTTP_GET, tratarHistorico);
@@ -454,7 +488,9 @@ void atenderRede() {
   const bool tempoAcabou = static_cast<int32_t>(agora - fimMs) >= 0;
   const bool semCelular = WiFi.softAPgetStationNum() == 0;
   const bool esquecido = agora - ultimoPedidoMs > SEM_PEDIDOS_MAX_MS;
-  if ((tempoAcabou && semCelular) || esquecido) desligarRede();
+  // "esquecido" só conta depois do tempo pedido: dentro de uma faixa de
+  // horário a rede fica ligada até o fim, mesmo sem ninguém usar.
+  if (tempoAcabou && (semCelular || esquecido)) desligarRede();
 }
 
 bool redeAtiva() { return ativa; }
@@ -462,7 +498,6 @@ bool redeAtiva() { return ativa; }
 void desligarRede() {
   if (!ativa) return;
   ativa = false;
-  token[0] = 0;
   servidor.stop();
   dns.stop();
   WiFi.softAPdisconnect(true);
