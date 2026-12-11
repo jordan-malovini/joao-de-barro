@@ -1,6 +1,6 @@
 # Painel na web, direto do Drive
 
-Mesmo jeito do painel do Sabiá: abre por um link no celular ou no computador e lê as planilhas da pasta `JOAO DE BARRO` cada vez que a página é aberta. Tem Dia, Semana, Mês e Tudo, com ‹ › para andar entre os períodos, e escolhe o ponto de medição quando houver mais de um.
+Mesmo jeito do painel do Sabiá: abre por um link no celular ou no computador e lê as planilhas da pasta `JOAO DE BARRO` cada vez que a página é aberta. Usa o mesmo desenho do painel do Sabiá: Dia, Semana, Mês e Tudo com ‹ › para andar entre os períodos, previsão do tempo de 7 dias (Open-Meteo, a cidade fica guardada), cartões com a última leitura, média, menor e maior umidade e bateria, gráficos de umidade do solo e bateria (passe o dedo ou o mouse para ver o valor) e a tabela por dia. Com mais de um ponto de medição, aparece a escolha do ponto e uma linha de cor diferente para cada um.
 
 ## Instalar (uma vez)
 
