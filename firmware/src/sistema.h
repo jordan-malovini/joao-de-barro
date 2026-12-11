@@ -10,6 +10,15 @@
 
 namespace jdb {
 
+// Modo bancada (-DJDB_MODO_BANCADA no platformio.ini): para testar na mesa,
+// ligado no USB. O Wi-Fi e a página ficam sempre ligados, a placa nunca dorme
+// e a bateria não é conferida (sem bateria o pino lê qualquer coisa).
+#if defined(JDB_MODO_BANCADA)
+constexpr bool MODO_BANCADA = true;
+#else
+constexpr bool MODO_BANCADA = false;
+#endif
+
 constexpr uint32_t CAPACIDADE_HISTORICO = 2880;  // 60 dias a cada 30 min (~34 kB)
 
 struct Config {

@@ -46,6 +46,12 @@ pio device monitor               mostra as leituras no monitor serial
 
 A primeira compilação baixa a plataforma pioarduino (Arduino 3.x), necessária para o ESP32-C6, e demora alguns minutos.
 
+Sem instalar nada: a cada mudança na `main`, o GitHub compila e publica o arquivo em [Releases → Firmware mais recente](https://github.com/jordan-malovini/joao-de-barro/releases/tag/firmware-mais-recente). Grave o `joao-de-barro-esp32c6-completo.bin` no endereço `0x0` (por exemplo em https://esp.huhn.me/).
+
+## Modo bancada (agora ligado)
+
+Para testar na mesa, o env `esp32c6` está com `-DJDB_MODO_BANCADA`: o Wi-Fi e a página ficam sempre ligados, a placa nunca dorme e a bateria não é conferida. Funciona sem RTC e sem sensor (as leituras saem sem sentido, e a bateria aparece como fraca). Para ir ao campo, apague `-DJDB_MODO_BANCADA` no `platformio.ini`.
+
 ## Primeiro uso
 
 1. Grave o firmware e ligue a bateria. O Wi-Fi fica no ar por 5 min.

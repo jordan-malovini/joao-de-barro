@@ -8,6 +8,7 @@
 //    fim dela) e não há celular conectado; cada pedido da página renova o
 //    prazo por config.tempo_ap_min;
 //  - ou passaram 30 min sem nenhum pedido, mesmo com celular conectado.
+// No modo bancada (MODO_BANCADA) ela nunca desliga sozinha.
 //
 // Endereços (todos em JSON, menos a página e o CSV):
 //   GET  /                     página (embutida, ver embutir_pagina.py)
@@ -111,7 +112,8 @@ static void tratarEstado() {
   doc["agora"] = static_cast<uint32_t>(time(nullptr));
   doc["hora_valida"] = horaValida();
   doc["intervalo_min"] = config.intervalo_min;
-  doc["desliga_em_s"] = (fimMs - millis()) / 1000u;
+  doc["bancada"] = MODO_BANCADA;
+  doc["desliga_em_s"] = MODO_BANCADA ? 0u : (fimMs - millis()) / 1000u;
   JsonObject lim = doc["limites"].to<JsonObject>();
   lim["encharcado"] = config.lim.encharcado;
   lim["atencao"] = config.lim.atencao;
@@ -378,13 +380,18 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
   ultimoPedidoMs = millis();
   fimMs = millis() + duracao_s * 1000u;
   if (PINO_LED >= 0) digitalWrite(PINO_LED, LED_LIGA_EM_BAIXO ? LOW : HIGH);
-  Serial.printf("[rede] %s ligada por %u s (%s)\n", ssid, duracao_s, motivo);
+  if (MODO_BANCADA)
+    Serial.printf("[rede] %s ligada sempre (%s) - senha %s - http://%s/\n", ssid, motivo,
+                  config.senha_wifi, WiFi.softAPIP().toString().c_str());
+  else
+    Serial.printf("[rede] %s ligada por %u s (%s)\n", ssid, duracao_s, motivo);
 }
 
 void atenderRede() {
   if (!ativa) return;
   dns.processNextRequest();
   servidor.handleClient();
+  if (MODO_BANCADA) return;  // na bancada a rede fica sempre ligada
   const uint32_t agora = millis();
   const bool tempoAcabou = static_cast<int32_t>(agora - fimMs) >= 0;
   const bool semCelular = WiFi.softAPgetStationNum() == 0;

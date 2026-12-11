@@ -104,6 +104,12 @@ void setup() {
 
   medirSeForHora(primeiraVez);
 
+  if (MODO_BANCADA) {
+    Serial.println("[bancada] Wi-Fi sempre ligado, sem dormir");
+    iniciarRede(0, "bancada");
+    return;
+  }
+
   const uint16_t bateria = lerBateria();
   if (bateria < BATERIA_SEM_WIFI_mV) dormir();
 
@@ -125,7 +131,10 @@ void setup() {
 void loop() {
   atenderRede();
   medirSeForHora(false);
-  if (!redeAtiva()) dormir();
+  if (!redeAtiva()) {
+    if (MODO_BANCADA) iniciarRede(0, "bancada");  // nunca dorme na bancada
+    else dormir();
+  }
   delay(2);
 }
 
