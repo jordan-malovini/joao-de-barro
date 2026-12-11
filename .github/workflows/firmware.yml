@@ -1,0 +1,73 @@
+# Compila o firmware do João de Barro para a ESP32-C6 e publica os arquivos
+# prontos para gravar na página de Releases ("Firmware mais recente").
+#
+#   joao-de-barro-esp32c6-completo.bin  -> gravar no endereço 0x0 (placa nova ou apagada)
+#   joao-de-barro-esp32c6-app.bin       -> só o programa, endereço 0x10000 (atualização)
+
+name: Firmware
+
+on:
+  push:
+    branches: [main, claude/compilar-firmware]
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+
+      - name: Instalar PlatformIO e esptool
+        run: pip install platformio esptool
+
+      - name: Testes da lógica (computador)
+        working-directory: firmware
+        run: pio test -e native
+
+      - name: Compilar para ESP32-C6
+        working-directory: firmware
+        run: pio run -e esp32c6
+
+      - name: Montar o arquivo completo (0x0)
+        working-directory: firmware
+        run: |
+          B=.pio/build/esp32c6
+          BOOT_APP0=$(find ~/.platformio/packages -path '*framework-arduinoespressif32/tools/partitions/boot_app0.bin' | head -1)
+          mkdir -p saida
+          python -m esptool --chip esp32c6 merge-bin -o saida/joao-de-barro-esp32c6-completo.bin \
+            --flash-mode keep --flash-freq keep --flash-size keep \
+            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
+          cp $B/firmware.bin saida/joao-de-barro-esp32c6-app.bin
+          ls -l saida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32c6
+          path: firmware/saida/*.bin
+
+      - name: Publicar em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="Compilado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7}) em $(date -u +%d/%m/%Y).
+          
+          - joao-de-barro-esp32c6-completo.bin: gravar no endereço 0x0 (ex.: https://espressif.github.io/esptool-js/ ou https://esp.huhn.me/).
+          - joao-de-barro-esp32c6-app.bin: só o programa, endereço 0x10000."
+          if gh release view firmware-mais-recente >/dev/null 2>&1; then
+            gh release delete firmware-mais-recente --yes --cleanup-tag
+          fi
+          gh release create firmware-mais-recente firmware/saida/*.bin \
+            --target "$GITHUB_SHA" --title "Firmware mais recente (ESP32-C6)" --notes "$NOTAS" --latest
