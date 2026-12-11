@@ -3,7 +3,7 @@
 namespace jdb {
 
 bool janelaValida(const Janela& j) {
-  return j.duracao_min > 0 && j.duracao_min <= 720 && j.inicio_min < 1440;
+  return j.duracao_min > 0 && j.duracao_min < 1440 && j.inicio_min < 1440;
 }
 
 uint32_t segundosRestantesNaJanela(const Janela* janelas, int n, uint32_t segDoDia) {

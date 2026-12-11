@@ -11,5 +11,13 @@
 - Sensor padrão passa a ser o resistivo com sonda anticorrosiva: sonda energizada só ~80 ms por leitura e calibração padrão própria. O capacitivo continua com `-DJDB_SENSOR_CAPACITIVO`.
 - RTC DS3231: a hora é conferida a cada acordada e gravada quando o celular acerta o relógio. O módulo só recebe energia durante a leitura.
 
+### Alterado (página no celular)
+- Página no padrão do Sabiá: mesma logo, guias embaixo (Painel, Histórico, Ajustes) e ajustes em grupos que abrem e fecham, com barra "Salvar".
+- Estado do solo num cartão comum: só a palavra (ex.: "Encharcado") com cor no selo e na barra.
+- Gráfico com Hoje, 7 dias e Mês; aba Histórico com mínimo, média e máximo por dia.
+- Ajustes lembram o celular: o token fica gravado na placa e só muda com a senha.
+- Wi-Fi por faixa de horário ("das 7h às 9h") no lugar de "início + duração"; a rede não desliga no meio da faixa.
+- Campos não estouram mais a largura da tela.
+
 ### Adicionado (testes)
 - Conversão de data para segundos e de volta (`Data.h`), com testes.
