@@ -56,9 +56,13 @@ function doPost(e) {
   }
 }
 
-// Abrir o endereço no navegador mostra se o script está no ar.
+// Abrir o endereço no navegador mostra se o script está no ar e já cria a
+// pasta "JOAO DE BARRO" e a planilha do mês no Drive (vazias, só com o
+// cabeçalho), como o Sabiá faz no primeiro envio.
 function doGet() {
-  return responder({ ok: true, servico: "JOAO DE BARRO" });
+  const mes = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
+  const aba = abaDoMes(mes);
+  return responder({ ok: true, servico: "JOAO DE BARRO", pasta: PASTA, planilha: aba.getParent().getName(), leituras: Math.max(0, aba.getLastRow() - 1) });
 }
 
 function responder(objeto) {

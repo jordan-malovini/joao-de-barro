@@ -12,6 +12,9 @@
 - RTC DS3231: a hora é conferida a cada acordada e gravada quando o celular acerta o relógio. O módulo só recebe energia durante a leitura.
 
 ### Alterado (painel na nuvem)
+- Abrir o endereço do script que recebe já cria a pasta `JOAO DE BARRO` e a planilha do mês no Drive.
+- O painel explica o que conferir quando ainda não há dados, e recusa envio da placa com um aviso claro se o endereço colado for o dele.
+- A placa mostra no cartão "Nuvem" o motivo que o script deu quando o envio falha.
 - Painel do Google Drive no mesmo desenho do painel do Sabiá: gráficos com curva suave e valor ao passar o dedo, Dia com as 24 horas, Mês com todos os dias, previsão do tempo, cartões e tabela por dia. Novo gráfico da bateria.
 
 ### Alterado (barra lateral no computador)

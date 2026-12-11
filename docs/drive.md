@@ -20,7 +20,9 @@ Igual ao Sabiá: o João de Barro pode mandar as leituras para uma planilha no G
 6. Clique em **Implantar** e autorize o acesso ao Drive e às planilhas quando o Google pedir.
 7. Copie o **URL do app da Web** (termina em `/exec`).
 
-Para conferir, abra esse endereço no navegador: deve aparecer `{"ok":true,"servico":"JOAO DE BARRO"}`.
+Para conferir, abra esse endereço no navegador: deve aparecer `{"ok":true,"servico":"JOAO DE BARRO",...}`. Nessa hora o script já cria sozinho a pasta `JOAO DE BARRO` no seu Drive, com a planilha do mês vazia. Não precisa criar nada à mão.
+
+> São **dois endereços diferentes**: este (do script que recebe, acesso "Qualquer pessoa") vai na placa. O do painel (acesso "Somente eu") é só para abrir no navegador e ver os gráficos.
 
 ## Ligar na placa
 
@@ -35,6 +37,14 @@ Na página do João de Barro, em **Ajustes → Registro e nuvem**:
 ## Painel no computador
 
 Para ver as planilhas em gráficos, use [`tools/painel-drive`](../tools/painel-drive/README.md).
+
+## Se o painel diz "Nenhum dado encontrado"
+
+1. Abra o endereço do script que recebe no navegador. Se não aparecer `{"ok":true,...}`, ele não está publicado como App da Web com acesso **Qualquer pessoa**.
+2. Confira que a pasta `JOAO DE BARRO` apareceu no Drive da **mesma conta** onde está o painel.
+3. Na página da placa, em **Ajustes → Registro e nuvem**, confira se o endereço colado é o do script que recebe, e não o do painel.
+4. Confira em **Ajustes → Rede** se o Wi-Fi da casa está "conectado".
+5. Toque em **Enviar agora** e veja o cartão "Nuvem" no Painel. Se falhar, a frase embaixo diz o motivo (por exemplo "script: endereco do painel..." quando o endereço é o do painel).
 
 ## Cuidados
 

@@ -10,9 +10,7 @@ const PASTA = "JOAO DE BARRO";
 
 function doGet() {
   const dados = lerDados();
-  if (dados.leituras.length === 0) {
-    return HtmlService.createHtmlOutput("Nenhum dado encontrado na pasta " + PASTA + " deste Drive.");
-  }
+  if (dados.leituras.length === 0) return semDados(dados.temPasta);
   const texto = JSON.stringify(dados).replace(/</g, "\\u003c");
   const pagina = HtmlService.createHtmlOutputFromFile("Painel").getContent()
     .replace("__DADOS__", function () { return texto; });
@@ -21,11 +19,33 @@ function doGet() {
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
+// A placa manda as leituras para o OUTRO script (tools/drive/Codigo.gs).
+// Se o endereço deste painel foi colado na placa por engano, ela mostra isto.
+function doPost() {
+  return ContentService.createTextOutput(JSON.stringify({ ok: false, erro: "endereco do painel: use o do script que recebe" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function semDados(temPasta) {
+  const passos = [
+    temPasta ? "A pasta " + PASTA + " existe, mas ainda não chegou nenhuma leitura."
+             : "Ainda não existe a pasta " + PASTA + " neste Drive. Ela é criada sozinha pelo script que recebe os dados.",
+    "1. O script que recebe (tools/drive/Codigo.gs) precisa estar publicado como App da Web, com acesso \"Qualquer pessoa\", nesta mesma conta do Google.",
+    "2. Abra o endereço dele no navegador: deve aparecer {\"ok\":true,...} e a pasta " + PASTA + " aparece no Drive.",
+    "3. Na página do João de Barro, em Ajustes > Registro e nuvem, cole o endereço DESSE script (não o deste painel), ligue \"Enviar ao Google Drive\" e salve.",
+    "4. Com a placa no Wi-Fi da casa, toque em \"Enviar agora\" e depois atualize esta página.",
+  ];
+  const html = "<div style='font:16px system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#1B2A22;line-height:1.5'>" +
+    "<h2 style='color:#2F6B4F;margin:0 0 12px'>JOÃO DE BARRO</h2>" + passos.map(function (t) { return "<p>" + t + "</p>"; }).join("") + "</div>";
+  return HtmlService.createHtmlOutput(html).setTitle("Painel João de Barro").addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+
 // leituras: [ponto, "AAAA-MM-DD", "HH:MM", umidade, bateria_mV]
 function lerDados() {
-  const r = { leituras: [] };
+  const r = { leituras: [], temPasta: false };
   const pastas = DriveApp.getFoldersByName(PASTA);
   if (!pastas.hasNext()) return r;
+  r.temPasta = true;
   const arquivos = pastas.next().getFilesByType(MimeType.GOOGLE_SHEETS);
   while (arquivos.hasNext()) {
     const arquivo = arquivos.next();

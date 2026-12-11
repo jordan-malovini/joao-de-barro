@@ -31,7 +31,7 @@ static constexpr uint16_t ESPERA_DRIVE_MS = 45000;  // o Apps Script pode demora
 
 // Sobrevive ao deep sleep: não tenta de novo a cada acordada se falhou.
 RTC_DATA_ATTR static uint32_t ultimaTentativa = 0;
-static char ultimoErro[64] = "";
+static char ultimoErro[96] = "";
 
 static uint32_t lerU32(const char* chave) {
   Preferences p;
@@ -130,7 +130,17 @@ static bool transmitir(const String& corpo) {
     return false;
   }
   if (resposta.indexOf("\"ok\":true") < 0) {
-    snprintf(ultimoErro, sizeof(ultimoErro), "o script nao confirmou o envio");
+    // Mostra o que o script disse, se disse; senão, o endereço não é de um
+    // App da Web (ex.: página de login do Google por acesso errado).
+    const int i = resposta.indexOf("\"erro\":\"");
+    if (i >= 0) {
+      const int f = resposta.indexOf('"', i + 8);
+      snprintf(ultimoErro, sizeof(ultimoErro), "script: %s", resposta.substring(i + 8, f > 0 ? f : i + 60).c_str());
+    } else if (resposta.indexOf("<html") >= 0 || resposta.indexOf("<!DOCTYPE") >= 0) {
+      snprintf(ultimoErro, sizeof(ultimoErro), "o endereco abriu uma pagina, nao o script (acesso Qualquer pessoa?)");
+    } else {
+      snprintf(ultimoErro, sizeof(ultimoErro), "o script nao confirmou o envio");
+    }
     return false;
   }
   ultimoErro[0] = 0;
