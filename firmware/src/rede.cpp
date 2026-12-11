@@ -7,7 +7,10 @@
 // ESP também entra no Wi-Fi da casa, como o Sabiá. A página abre no computador
 // por http://joaodebarro.local (ou pelo IP), sem trocar de rede. A rede
 // própria continua ligada junto, de reserva (é ela que o celular usa no campo).
-// Se o Wi-Fi da casa não responder, tenta de novo a cada minuto.
+// Se o Wi-Fi da casa não responder, tenta de novo a cada minuto. Com
+// "rede própria sempre ligada" desligado, ela sai 1 min depois de conectar na
+// casa e volta se a casa cair. Conectado na casa, acerta a hora pela internet
+// (se ligado) e envia o histórico ao Google Drive no intervalo (nuvem.cpp).
 //
 // A rede desliga quando:
 //  - passou o tempo pedido (ímã/botão: config.tempo_ap_min; janela: até o
@@ -21,6 +24,7 @@
 //   GET  /                     página (embutida, ver embutir_pagina.py)
 //   GET  /api/estado           última leitura, estado, bateria, limites
 //   GET  /api/historico?dias=7 pontos [tempo, umidade x10]
+//        /api/historico?desde=s&ate=s  (segundos desde 1970)
 //   GET  /historico.csv        todo o histórico
 //   POST /api/hora             {"agora": s, "fuso_min": -180}  (o celular manda)
 //   POST /api/ler              mede agora
@@ -32,8 +36,8 @@
 //   POST /api/calibrar         (token) {"ponto": "seco"|"molhado"}
 //   POST /api/limpar           (token) apaga o histórico
 //   POST /api/atualizar        (token) novo firmware (app .bin, multipart); reinicia
-//   POST /api/rede             (token) {"casa_nome": "...", "casa_senha": "..."}
-//                              nome vazio = não usa o Wi-Fi da casa
+//   POST /api/nuvem            (token) envia ao Google Drive agora
+//   POST /api/reiniciar        (token) reinicia a placa
 // O token vai no cabeçalho X-Token.
 
 #include <ArduinoJson.h>
@@ -43,6 +47,7 @@
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <esp_random.h>
 #include <time.h>
 
@@ -64,42 +69,40 @@ static char token[17] = "";  // sessão dos ajustes, gravada na NVS
 static const char* const TIPO_JSON = "application/json";
 static const char* const NOME_NA_REDE = "joaodebarro";  // http://joaodebarro.local
 
-// Wi-Fi da casa: guardado na NVS fora da Config (mudar a Config apagaria os
-// ajustes gravados nas placas que já estão em uso).
-static char casaNome[33] = "";
-static char casaSenha[65] = "";
+
+
+
 static bool casaConectada = false;
-static uint32_t ultimaTentativaMs = 0;
-static bool reconfigurar = false;
-
-static void carregarCasa() {
-  Preferences p;
-  if (p.begin("jdb", true)) {
-    if (p.isKey("casaNome")) p.getString("casaNome", casaNome, sizeof(casaNome));
-    if (p.isKey("casaSenha")) p.getString("casaSenha", casaSenha, sizeof(casaSenha));
-    p.end();
-  }
-}
-
-static bool salvarCasa() {
-  Preferences p;
-  if (!p.begin("jdb", false)) return false;
-  const bool ok = p.putString("casaNome", casaNome) == strlen(casaNome) &&
-                  p.putString("casaSenha", casaSenha) == strlen(casaSenha);
-  p.end();
-  return ok;
-}
+static uint32_t ultimaTentativaMs = 0, conectadaDesdeMs = 0, semCasaDesdeMs = 0;
+static bool reconfigurar = false, apLigado = false, horaFeita = false;
+static bool pedidoNuvem = false, reiniciar = false;
+static char ssidAp[40] = "";
 
 static void conectarCasa() {
   casaConectada = false;
-  ultimaTentativaMs = millis();
-  if (!casaNome[0]) return;
-  WiFi.begin(casaNome, casaSenha);
-  Serial.printf("[rede] entrando no Wi-Fi da casa \"%s\"\n", casaNome);
+  ultimaTentativaMs = semCasaDesdeMs = millis();
+  if (!extras.casa_nome[0]) return;
+  WiFi.begin(extras.casa_nome, extras.casa_senha);
+  Serial.printf("[rede] entrando no Wi-Fi da casa \"%s\"\n", extras.casa_nome);
+}
+
+static void ligarAp() {
+  if (apLigado) return;
+  WiFi.mode(extras.casa_nome[0] ? WIFI_AP_STA : WIFI_AP);
+  apLigado = WiFi.softAP(ssidAp, config.senha_wifi);
+  if (apLigado) dns.start(53, "*", WiFi.softAPIP());
+}
+
+static void desligarAp() {
+  if (!apLigado) return;
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  apLigado = false;
 }
 
 static void preencherCasa(JsonObject o) {
-  o["nome"] = casaNome;
+  o["nome"] = extras.casa_nome;
   o["conectada"] = casaConectada;
   if (casaConectada) {
     o["ip"] = WiFi.localIP().toString();
@@ -202,6 +205,13 @@ static void tratarEstado() {
   Leitura l;
   if (ultimaLeitura(l)) preencherLeitura(doc["leitura"].to<JsonObject>(), l);
   preencherCasa(doc["casa"].to<JsonObject>());
+  doc["ap_nome"] = ssidAp;
+  doc["ap_ligado"] = apLigado;
+  JsonObject nv = doc["nuvem"].to<JsonObject>();
+  nv["ligada"] = extras.nuvem;
+  nv["ultimo"] = nuvemUltimoEnvio();
+  nv["erro"] = nuvemErro();
+  nv["pendentes"] = nuvemPendentes();
   if (Historico* h = abrirHistorico()) {
     doc["registros"] = h->quantidade();
     doc["capacidade"] = h->capacidade();
@@ -216,8 +226,10 @@ static void tratarHistorico() {
   if (!h) return erro(500, "historico indisponivel");
   uint32_t dias = servidor.hasArg("dias") ? servidor.arg("dias").toInt() : 7;
   if (dias < 1 || dias > 60) dias = 7;
-  const uint32_t agora = static_cast<uint32_t>(time(nullptr));
-  const uint32_t desde = agora > dias * 86400u ? agora - dias * 86400u : 0;
+  uint32_t agora = static_cast<uint32_t>(time(nullptr));
+  uint32_t desde = agora > dias * 86400u ? agora - dias * 86400u : 0;
+  if (servidor.hasArg("desde")) desde = strtoul(servidor.arg("desde").c_str(), nullptr, 10);
+  if (servidor.hasArg("ate")) agora = strtoul(servidor.arg("ate").c_str(), nullptr, 10);
 
   servidor.setContentLength(CONTENT_LENGTH_UNKNOWN);
   servidor.send(200, TIPO_JSON, "");
@@ -334,7 +346,15 @@ static void tratarConfigGet() {
   doc["critico"] = config.lim.critico;
   doc["intervalo_min"] = config.intervalo_min;
   doc["tempo_ap_min"] = config.tempo_ap_min;
-  doc["casa_nome"] = casaNome;  // a senha da casa nunca sai da placa
+  doc["fuso_min"] = config.fuso_min;
+  // As senhas (casa e rede própria) nunca saem da placa.
+  doc["casa_nome"] = extras.casa_nome;
+  doc["ap_nome"] = ssidAp;
+  doc["ap_sempre"] = extras.ap_sempre;
+  doc["ntp"] = extras.ntp;
+  doc["nuvem"] = extras.nuvem;
+  doc["nuvem_url"] = extras.nuvem_url;
+  doc["nuvem_min"] = extras.nuvem_min;
   JsonArray js = doc["janelas"].to<JsonArray>();
   for (const Janela& j : config.janelas) {
     JsonObject o = js.add<JsonObject>();
@@ -365,6 +385,10 @@ static void tratarConfigPost() {
   nova.lim.critico = doc["critico"] | nova.lim.critico;
   nova.intervalo_min = doc["intervalo_min"] | nova.intervalo_min;
   nova.tempo_ap_min = doc["tempo_ap_min"] | nova.tempo_ap_min;
+  if (doc["fuso_min"].is<int>()) {
+    const int fuso = doc["fuso_min"];
+    if (fuso >= -720 && fuso <= 840) nova.fuso_min = fuso;
+  }
   if (doc["janelas"].is<JsonArrayConst>()) {
     JsonArrayConst js = doc["janelas"];
     for (int i = 0; i < MAX_JANELAS; i++) {
@@ -391,8 +415,35 @@ static void tratarConfigPost() {
   if (nova.tempo_ap_min < 1 || nova.tempo_ap_min > 60)
     return erro(400, "tempo do Wi-Fi entre 1 e 60 min");
 
+  // Rede, hora e nuvem (Extras). Senha vazia mantém a gravada.
+  Extras ex = extras;
+  if (doc["casa_nome"].is<const char*>()) {
+    const char* nome = doc["casa_nome"];
+    if (strlen(nome) >= sizeof(ex.casa_nome)) return erro(400, "nome da rede muito longo");
+    const bool mesmoNome = strcmp(nome, ex.casa_nome) == 0;
+    strlcpy(ex.casa_nome, nome, sizeof(ex.casa_nome));
+    const char* senhaCasa = doc["casa_senha"] | "";
+    if (strlen(senhaCasa) >= sizeof(ex.casa_senha)) return erro(400, "senha da casa muito longa");
+    if (senhaCasa[0] || !mesmoNome) strlcpy(ex.casa_senha, senhaCasa, sizeof(ex.casa_senha));
+    if (!ex.casa_nome[0]) ex.casa_senha[0] = 0;
+  }
+  ex.ap_sempre = doc["ap_sempre"] | ex.ap_sempre;
+  ex.ntp = doc["ntp"] | ex.ntp;
+  ex.nuvem = doc["nuvem"] | ex.nuvem;
+  copiarTexto(ex.nuvem_url, sizeof(ex.nuvem_url), doc["nuvem_url"]);
+  ex.nuvem_min = doc["nuvem_min"] | ex.nuvem_min;
+  if (ex.nuvem && strncmp(ex.nuvem_url, "https://", 8) != 0)
+    return erro(400, "informe o endereco do Apps Script (https://...)");
+  if (ex.nuvem_min < 6 || ex.nuvem_min > 10080)
+    return erro(400, "envio a cada 0,1 a 168 horas");
+  const bool mudouRede = strcmp(ex.casa_nome, extras.casa_nome) != 0 ||
+                         strcmp(ex.casa_senha, extras.casa_senha) != 0 ||
+                         ex.ap_sempre != extras.ap_sempre;
+
   config = nova;
-  if (!salvarConfig()) return erro(500, "nao gravou");
+  extras = ex;
+  if (!salvarConfig() || !salvarExtras()) return erro(500, "nao gravou");
+  if (mudouRede) reconfigurar = true;  // troca depois de responder
   JsonDocument resp;
   resp["ok"] = true;
   if (senhaNova) {
@@ -402,26 +453,24 @@ static void tratarConfigPost() {
   responderJson(200, resp);
 }
 
-static void tratarRede() {
+static void tratarNuvem() {
   renovar();
   if (!autorizado()) return;
-  JsonDocument doc;
-  if (!lerCorpo(doc)) return;
-  const char* nome = doc["casa_nome"] | "";
-  if (strlen(nome) >= sizeof(casaNome)) return erro(400, "nome da rede muito longo");
-  const bool mesmoNome = strcmp(nome, casaNome) == 0;
-  strlcpy(casaNome, nome, sizeof(casaNome));
-  // senha vazia com o mesmo nome = manter a senha gravada
-  if (doc["casa_senha"].is<const char*>() && (strlen(doc["casa_senha"]) > 0 || !mesmoNome)) {
-    if (strlen(doc["casa_senha"]) >= sizeof(casaSenha)) return erro(400, "senha muito longa");
-    strlcpy(casaSenha, doc["casa_senha"], sizeof(casaSenha));
-  }
-  if (!casaNome[0]) casaSenha[0] = 0;
-  if (!salvarCasa()) return erro(500, "nao gravou");
-  reconfigurar = true;  // troca depois de responder
+  if (!extras.nuvem) return erro(400, "ligue o envio ao Drive e salve antes");
+  if (!casaConectada) return erro(400, "sem Wi-Fi da casa");
+  pedidoNuvem = true;  // envia no loop, depois de responder
   JsonDocument resp;
   resp["ok"] = true;
   responderJson(200, resp);
+}
+
+static void tratarReiniciar() {
+  renovar();
+  if (!autorizado()) return;
+  JsonDocument resp;
+  resp["ok"] = true;
+  responderJson(200, resp);
+  reiniciar = true;
 }
 
 static void tratarCalibrar() {
@@ -514,25 +563,23 @@ static void tratarAtualizar() {
   ESP.restart();
 }
 
+static void montarNomeAp() {
+  snprintf(ssidAp, sizeof(ssidAp), "JoaoDeBarro-%s", config.nome);
+  for (char* c = ssidAp; *c; c++) if (*c == ' ') *c = '-';
+}
+
 void iniciarRede(uint32_t duracao_s, const char* motivo) {
   descarregarPendentes();
   setCpuFrequencyMhz(160);
-  char ssid[40];
-  snprintf(ssid, sizeof(ssid), "JoaoDeBarro-%s", config.nome);
-  for (char* c = ssid; *c; c++) if (*c == ' ') *c = '-';
-  static bool casaLida = false;
-  if (!casaLida) {
-    casaLida = true;
-    carregarCasa();
-  }
+  montarNomeAp();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);  // as tentativas são feitas em atenderRede
   WiFi.setHostname(NOME_NA_REDE);
-  WiFi.mode(casaNome[0] ? WIFI_AP_STA : WIFI_AP);
-  WiFi.softAP(ssid, config.senha_wifi);
-  conectarCasa();
   dns.setErrorReplyCode(DNSReplyCode::NoError);
-  dns.start(53, "*", WiFi.softAPIP());
+  apLigado = false;
+  horaFeita = false;
+  ligarAp();
+  conectarCasa();
 
   static bool rotas = false;
   if (!rotas) {
@@ -550,7 +597,8 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     servidor.on("/api/config", HTTP_GET, tratarConfigGet);
     servidor.on("/api/config", HTTP_POST, tratarConfigPost);
     servidor.on("/api/calibrar", HTTP_POST, tratarCalibrar);
-    servidor.on("/api/rede", HTTP_POST, tratarRede);
+    servidor.on("/api/nuvem", HTTP_POST, tratarNuvem);
+    servidor.on("/api/reiniciar", HTTP_POST, tratarReiniciar);
     servidor.on("/api/limpar", HTTP_POST, tratarLimpar);
     servidor.on("/api/atualizar", HTTP_POST, tratarAtualizar, receberFirmware);
     servidor.onNotFound(redirecionar);  // portal cativo
@@ -562,10 +610,10 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
   fimMs = millis() + duracao_s * 1000u;
   if (PINO_LED >= 0) digitalWrite(PINO_LED, LED_LIGA_EM_BAIXO ? LOW : HIGH);
   if (MODO_BANCADA)
-    Serial.printf("[rede] %s ligada sempre (%s) - senha %s - http://%s/\n", ssid, motivo,
+    Serial.printf("[rede] %s ligada sempre (%s) - senha %s - http://%s/\n", ssidAp, motivo,
                   config.senha_wifi, WiFi.softAPIP().toString().c_str());
   else
-    Serial.printf("[rede] %s ligada por %u s (%s)\n", ssid, duracao_s, motivo);
+    Serial.printf("[rede] %s ligada por %u s (%s)\n", ssidAp, duracao_s, motivo);
 }
 
 static void cuidarDaCasa() {
@@ -574,13 +622,16 @@ static void cuidarDaCasa() {
     delay(300);  // deixa a resposta sair
     MDNS.end();
     WiFi.disconnect(false);
-    WiFi.mode(casaNome[0] ? WIFI_AP_STA : WIFI_AP);
+    casaConectada = false;
+    apLigado = false;  // religa com o modo certo (só AP ou AP + casa)
+    ligarAp();
     conectarCasa();
     return;
   }
-  if (!casaNome[0]) return;
+  if (!extras.casa_nome[0]) return;
   const bool agora = WiFi.status() == WL_CONNECTED;
   if (agora && !casaConectada) {
+    conectadaDesdeMs = millis();
     MDNS.end();
     if (MDNS.begin(NOME_NA_REDE)) MDNS.addService("http", "tcp", 80);
     Serial.printf("[rede] Wi-Fi da casa conectado: http://%s ou http://%s.local\n",
@@ -588,14 +639,76 @@ static void cuidarDaCasa() {
   }
   if (!agora && casaConectada) {
     MDNS.end();
-    ultimaTentativaMs = millis();
+    ultimaTentativaMs = semCasaDesdeMs = millis();
   }
   casaConectada = agora;
+
+  if (agora) {
+    if (!horaFeita && extras.ntp) {
+      horaFeita = true;
+      Serial.printf("[rede] hora pela internet: %s\n", acertarPelaInternet() ? "ok" : "falhou");
+    }
+    if (pedidoNuvem || nuvemNaHora()) {
+      pedidoNuvem = false;
+      nuvemEnviar();
+    }
+    // Sem "sempre ligada", a rede própria sai 1 min depois de conectar na casa.
+    if (apLigado && !extras.ap_sempre && millis() - conectadaDesdeMs > 60000u) desligarAp();
+    return;
+  }
+  // A casa caiu: a rede própria volta depois de 20 s, para não ficar sem acesso.
+  if (!apLigado && millis() - semCasaDesdeMs > 20000u) ligarAp();
   // Procurar a rede atrapalha quem está na rede própria: tenta só a cada minuto.
-  if (!agora && millis() - ultimaTentativaMs > 60000u) {
+  if (millis() - ultimaTentativaMs > (apLigado ? 60000u : 10000u)) {
     ultimaTentativaMs = millis();
     WiFi.reconnect();
   }
+}
+
+// Hora pela internet (NTP), sem depender do relógio do sistema: um pacote
+// UDP para pool.ntp.org. A hora vai para o relógio do ESP e para o DS3231.
+bool acertarPelaInternet() {
+  IPAddress ip;
+  if (!WiFi.hostByName("pool.ntp.org", ip)) return false;
+  WiFiUDP udp;
+  if (!udp.begin(2390)) return false;
+  uint8_t pacote[48] = {0};
+  pacote[0] = 0x1B;  // cliente, versão 3
+  udp.beginPacket(ip, 123);
+  udp.write(pacote, sizeof(pacote));
+  udp.endPacket();
+  const uint32_t inicio = millis();
+  bool ok = false;
+  while (millis() - inicio < 3000) {
+    if (udp.parsePacket() >= 48) {
+      udp.read(pacote, sizeof(pacote));
+      const uint32_t ntp = (uint32_t(pacote[40]) << 24) | (uint32_t(pacote[41]) << 16) |
+                           (uint32_t(pacote[42]) << 8) | pacote[43];
+      if (ntp > 2208988800UL) ok = acertarRelogio(static_cast<int64_t>(ntp - 2208988800UL));
+      break;
+    }
+    delay(10);
+  }
+  udp.stop();
+  return ok;
+}
+
+// Envio no campo: entra só no Wi-Fi da casa, sem rede própria nem página.
+bool conectarSoCasa(uint32_t espera_ms) {
+  if (!extras.casa_nome[0]) return false;
+  setCpuFrequencyMhz(160);
+  WiFi.persistent(false);
+  WiFi.setHostname(NOME_NA_REDE);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(extras.casa_nome, extras.casa_senha);
+  const uint32_t inicio = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - inicio < espera_ms) delay(100);
+  return WiFi.status() == WL_CONNECTED;
+}
+
+void desligarSoCasa() {
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
 }
 
 void atenderRede() {
@@ -603,6 +716,11 @@ void atenderRede() {
   dns.processNextRequest();
   servidor.handleClient();
   cuidarDaCasa();
+  if (reiniciar) {
+    delay(300);
+    descarregarPendentes();
+    ESP.restart();
+  }
   if (MODO_BANCADA) return;  // na bancada a rede fica sempre ligada
   const uint32_t agora = millis();
   const bool tempoAcabou = static_cast<int32_t>(agora - fimMs) >= 0;
@@ -622,6 +740,7 @@ void desligarRede() {
   dns.stop();
   MDNS.end();
   casaConectada = false;
+  apLigado = false;
   WiFi.disconnect(true);
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);

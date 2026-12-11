@@ -43,10 +43,24 @@ struct Leitura {
   Estado estado;
 };
 
+// Ajustes guardados na NVS em chaves próprias, fora da Config: mudar o
+// tamanho da Config apagaria os ajustes das placas que já estão em uso.
+struct Extras {
+  char casa_nome[33] = "";   // Wi-Fi da casa (vazio = não usa)
+  char casa_senha[65] = "";
+  bool ap_sempre = true;     // rede própria ligada junto com a da casa
+  bool ntp = true;           // acertar a hora pela internet
+  bool nuvem = false;        // enviar ao Google Drive
+  char nuvem_url[192] = "";  // endereço do Apps Script (.../exec)
+  uint16_t nuvem_min = 360;  // de quanto em quanto tempo enviar
+};
+
 // config.cpp
 extern Config config;
+extern Extras extras;
 void carregarConfig();
 bool salvarConfig();
+bool salvarExtras();
 
 // sensor.cpp
 Leitura medir();             // liga o sensor, lê, desliga
@@ -72,7 +86,18 @@ bool acertarRelogio(int64_t agora);     // hora vinda do celular; grava no DS323
 Leitura medirAgora();                 // mede fora do intervalo (botão "Ler agora")
 void relogioAcertado(int64_t delta);  // ajusta a próxima leitura
 
+// nuvem.cpp: envio do histórico ao Google Drive (tools/drive/Codigo.gs)
+bool nuvemNaHora();          // ligado, com endereço, com hora certa e passou o intervalo
+bool nuvemEnviar();          // manda o que falta; precisa do Wi-Fi da casa conectado
+uint32_t nuvemEnviadoAte();  // tempo da última leitura que o script confirmou
+uint32_t nuvemUltimoEnvio(); // quando foi o último envio confirmado
+const char* nuvemErro();     // "" se o último deu certo
+uint32_t nuvemPendentes();   // leituras com hora que ainda não foram
+
 // rede.cpp
+bool conectarSoCasa(uint32_t espera_ms);  // envio no campo, sem rede própria
+void desligarSoCasa();
+bool acertarPelaInternet();               // NTP; grava no DS3231
 void iniciarRede(uint32_t duracao_s, const char* motivo);
 void atenderRede();          // chamar no loop
 bool redeAtiva();

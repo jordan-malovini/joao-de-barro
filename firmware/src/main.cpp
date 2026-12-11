@@ -7,7 +7,8 @@
 //       - ímã ou botão: liga por config.tempo_ap_min;
 //       - dentro de uma janela fixa: liga até o fim da janela;
 //       - acabou de ligar a bateria: liga por config.tempo_ap_min (instalação);
-//  4. sem Wi-Fi, volta a dormir até a próxima leitura ou a próxima janela.
+//  4. no intervalo do envio à nuvem, entra só no Wi-Fi da casa e envia;
+//  5. sem Wi-Fi, volta a dormir até a próxima leitura ou a próxima janela.
 //     Com Wi-Fi, o loop atende a página, continua medindo no intervalo e
 //     dorme quando a rede desliga.
 //
@@ -87,6 +88,19 @@ static bool acordouPeloBotao(esp_sleep_wakeup_cause_t causa) {
   esp_deep_sleep_start();
 }
 
+// Envio ao Google Drive sem ninguém por perto: no intervalo escolhido, entra
+// só no Wi-Fi da casa (se alcançar), envia e desliga. Leva alguns segundos.
+static void enviarNoCampo() {
+  if (!nuvemNaHora() || !extras.casa_nome[0]) return;
+  if (conectarSoCasa(15000)) {
+    if (extras.ntp) acertarPelaInternet();
+    nuvemEnviar();
+  } else {
+    nuvemEnviar();  // só anota a tentativa ("sem Wi-Fi da casa") para não insistir
+  }
+  desligarSoCasa();
+}
+
 void setup() {
   setCpuFrequencyMhz(80);  // basta para medir; o Wi-Fi funciona em 80 MHz
   Serial.begin(115200);
@@ -118,6 +132,7 @@ void setup() {
     return;
   }
   if (horaValida() && bateria >= BATERIA_SEM_JANELAS_mV) {
+    enviarNoCampo();
     const uint32_t resta =
         segundosRestantesNaJanela(config.janelas, MAX_JANELAS, segundosDoDiaLocal());
     if (resta > 0) {

@@ -22,5 +22,14 @@
 ### Adicionado (rede)
 - Wi-Fi da casa (Ajustes > Rede): o ESP entra na rede da casa junto com a rede própria e responde em `joaodebarro.local`. Nome e senha ficam na NVS, fora da Config.
 
+### Alterado (igual ao Sabiá no computador)
+- Computador: barra lateral com a logo e a navegação, página na largura toda. Logo do Sabiá com fundo transparente.
+- Gráfico de umidade: Dia, Semana e Mês com ‹ › para andar entre os períodos; no computador ocupa a largura toda, com marca a cada hora no dia.
+- Ajustes: Data e hora (NTP, fuso, hora do aparelho), Rede (Wi-Fi da casa, senha e rede própria sempre ligada), Registro e nuvem, Segurança e Sistema (exportar, importar, restaurar padrão, reiniciar, escolher o firmware) no padrão do Sabiá.
+
+### Adicionado (nuvem)
+- Envio das leituras ao Google Drive por Apps Script (`tools/drive`), com painel na web (`tools/painel-drive`). No campo, a placa entra só no Wi-Fi da casa no intervalo, envia e volta a dormir.
+- Hora pela internet (NTP) quando conectada no Wi-Fi da casa; grava no DS3231.
+
 ### Adicionado (testes)
 - Conversão de data para segundos e de volta (`Data.h`), com testes.
