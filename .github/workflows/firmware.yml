@@ -2,7 +2,7 @@
 # prontos para gravar na página de Releases ("Firmware mais recente").
 #
 #   joao-de-barro-esp32c6-completo.bin  -> gravar no endereço 0x0 (placa nova ou apagada)
-#   joao-de-barro-esp32c6-app.bin       -> só o programa, endereço 0x10000 (atualização)
+#   joao-de-barro-esp32c6-app.bin       -> só o programa: gravar pelo Wi-Fi (Ajustes > Atualizar firmware)
 
 name: Firmware
 
@@ -69,7 +69,7 @@ jobs:
           NOTAS="Compilado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7}) em $(date -u +%d/%m/%Y).
           
           - joao-de-barro-esp32c6-completo.bin: gravar no endereço 0x0 (ex.: https://espressif.github.io/esptool-js/ ou https://esp.huhn.me/).
-          - joao-de-barro-esp32c6-app.bin: só o programa, endereço 0x10000."
+          - joao-de-barro-esp32c6-app.bin: só o programa, para gravar pelo Wi-Fi (Ajustes > Atualizar firmware)."
           if gh release view firmware-mais-recente >/dev/null 2>&1; then
             gh release delete firmware-mais-recente --yes --cleanup-tag
           fi

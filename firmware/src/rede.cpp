@@ -22,10 +22,12 @@
 //   POST /api/config           (token) altera a configuração
 //   POST /api/calibrar         (token) {"ponto": "seco"|"molhado"}
 //   POST /api/limpar           (token) apaga o histórico
+//   POST /api/atualizar        (token) novo firmware (app .bin, multipart); reinicia
 // O token vai no cabeçalho X-Token.
 
 #include <ArduinoJson.h>
 #include <DNSServer.h>
+#include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_random.h>
@@ -113,6 +115,7 @@ static void tratarEstado() {
   doc["hora_valida"] = horaValida();
   doc["intervalo_min"] = config.intervalo_min;
   doc["bancada"] = MODO_BANCADA;
+  doc["versao"] = __DATE__ " " __TIME__;
   doc["desliga_em_s"] = MODO_BANCADA ? 0u : (fimMs - millis()) / 1000u;
   JsonObject lim = doc["limites"].to<JsonObject>();
   lim["encharcado"] = config.lim.encharcado;
@@ -345,6 +348,60 @@ static void tratarLimpar() {
   responderJson(200, resp);
 }
 
+// Gravar pelo Wi-Fi: a página manda o joao-de-barro-esp32c6-app.bin. Ele vai
+// para a outra partição de app; só depois de conferido o ESP passa a usar a
+// nova versão. Se der errado no meio, a versão atual continua.
+static String erroAtualizacao;
+
+static void receberFirmware() {
+  HTTPUpload& up = servidor.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    erroAtualizacao = "";
+    if (!token[0] || servidor.header("X-Token") != token) {
+      erroAtualizacao = "entre com a senha";
+      return;
+    }
+    Serial.printf("[atualizar] recebendo %s\n", up.filename.c_str());
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) erroAtualizacao = "sem espaco para o firmware";
+    return;
+  }
+  if (erroAtualizacao.length()) return;
+  if (up.status == UPLOAD_FILE_WRITE) {
+    // O app tem a marca E9 no início e a descrição do app (32 54 CD AB) no
+    // byte 32. O arquivo "completo" começa pelo bootloader e não tem.
+    if (up.totalSize == 0 &&
+        (up.currentSize < 36 || up.buf[0] != 0xE9 || up.buf[32] != 0x32 || up.buf[33] != 0x54 ||
+         up.buf[34] != 0xCD || up.buf[35] != 0xAB)) {
+      erroAtualizacao = "arquivo errado: use o joao-de-barro-esp32c6-app.bin";
+      Update.abort();
+      return;
+    }
+    if (Update.write(up.buf, up.currentSize) != up.currentSize) {
+      erroAtualizacao = "falha ao gravar";
+      Update.abort();
+    }
+  } else if (up.status == UPLOAD_FILE_END) {
+    if (!Update.end(true)) erroAtualizacao = "arquivo incompleto ou corrompido";
+    else Serial.printf("[atualizar] %u bytes gravados\n", up.totalSize);
+  } else if (up.status == UPLOAD_FILE_ABORTED) {
+    Update.abort();
+    erroAtualizacao = "envio interrompido";
+  }
+}
+
+static void tratarAtualizar() {
+  if (erroAtualizacao.length() || !Update.isFinished()) {
+    erro(400, erroAtualizacao.length() ? erroAtualizacao.c_str() : "nenhum arquivo recebido");
+    return;
+  }
+  JsonDocument resp;
+  resp["ok"] = true;
+  responderJson(200, resp);
+  descarregarPendentes();
+  delay(500);
+  ESP.restart();
+}
+
 void iniciarRede(uint32_t duracao_s, const char* motivo) {
   descarregarPendentes();
   setCpuFrequencyMhz(160);
@@ -372,6 +429,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     servidor.on("/api/config", HTTP_POST, tratarConfigPost);
     servidor.on("/api/calibrar", HTTP_POST, tratarCalibrar);
     servidor.on("/api/limpar", HTTP_POST, tratarLimpar);
+    servidor.on("/api/atualizar", HTTP_POST, tratarAtualizar, receberFirmware);
     servidor.onNotFound(redirecionar);  // portal cativo
   }
   servidor.begin();

@@ -48,6 +48,10 @@ A primeira compilação baixa a plataforma pioarduino (Arduino 3.x), necessária
 
 Sem instalar nada: a cada mudança na `main`, o GitHub compila e publica o arquivo em [Releases → Firmware mais recente](https://github.com/jordan-malovini/joao-de-barro/releases/tag/firmware-mais-recente). Grave o `joao-de-barro-esp32c6-completo.bin` no endereço `0x0` (por exemplo em https://esp.huhn.me/).
 
+## Gravar pelo Wi-Fi
+
+Depois da primeira gravação pelo cabo, as próximas podem ser pelo Wi-Fi: conecte o celular ou o computador na rede do João de Barro, entre em **Ajustes** com a senha, escolha o `joao-de-barro-esp32c6-app.bin` em **Atualizar firmware** e toque em **Enviar firmware**. A placa confere o arquivo e reinicia na versão nova; se algo der errado no meio, a versão anterior continua.
+
 ## Modo bancada (agora ligado)
 
 Para testar na mesa, o env `esp32c6` está com `-DJDB_MODO_BANCADA`: o Wi-Fi e a página ficam sempre ligados, a placa nunca dorme e a bateria não é conferida. Funciona sem RTC e sem sensor (as leituras saem sem sentido, e a bateria aparece como fraca). Para ir ao campo, apague `-DJDB_MODO_BANCADA` no `platformio.ini`.

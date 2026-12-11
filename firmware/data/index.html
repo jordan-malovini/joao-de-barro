@@ -182,6 +182,14 @@ h1,h2,h3,p{margin:0}
       <button class="btn" id="btnSalvar">Salvar</button>
     </div>
     <button class="btn perigo" id="btnLimpar">Apagar histórico</button>
+
+    <div class="cartao secao">
+      <span class="titulo-secao">Atualizar firmware</span>
+      <p class="suave pequeno">Escolha o arquivo <b>joao-de-barro-esp32c6-app.bin</b> e toque em Enviar. Leva cerca de 1 minuto; não desligue a placa. Versão atual: <span id="versao">?</span></p>
+      <input id="arqFirmware" type="file" accept=".bin">
+      <div class="aviso oculto" id="msgFirmware"></div>
+      <button class="btn" id="btnFirmware">Enviar firmware</button>
+    </div>
   </section>
 </main>
 
@@ -221,6 +229,7 @@ function ha(segundos) {
 
 function mostrarEstado(e) {
   estado = e;
+  if (e.versao) $("versao").textContent = e.versao;
   $("local").textContent = [e.nome, e.cultura, "sensor a " + e.profundidade_cm + " cm"].filter(Boolean).join(" · ");
   const l = e.leitura;
   if (!l) {
@@ -384,6 +393,28 @@ $("btnLimpar").onclick = async () => {
   catch (e) { aviso("msgAjustes", e.message); }
   $("btnLimpar").dataset.confirmar = "";
   $("btnLimpar").textContent = "Apagar histórico";
+};
+
+$("btnFirmware").onclick = () => {
+  const arq = $("arqFirmware").files[0];
+  if (!arq) return aviso("msgFirmware", "Escolha o arquivo primeiro.");
+  if (/completo/i.test(arq.name)) return aviso("msgFirmware", "Esse é o arquivo completo. Use o joao-de-barro-esp32c6-app.bin.");
+  const dados = new FormData();
+  dados.append("firmware", arq, arq.name);
+  const x = new XMLHttpRequest();
+  x.open("POST", "/api/atualizar");
+  x.setRequestHeader("X-Token", token);
+  x.upload.onprogress = e => e.lengthComputable && aviso("msgFirmware", "Enviando... " + Math.round(100 * e.loaded / e.total) + " %", true);
+  x.onload = () => {
+    let r = {};
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status === 200) aviso("msgFirmware", "Firmware gravado! A placa está reiniciando. Conecte de novo no Wi-Fi em 1 minuto.", true);
+    else aviso("msgFirmware", "Não gravou: " + (r.erro || ("erro " + x.status)) + ". A versão anterior continua.");
+    $("btnFirmware").disabled = false;
+  };
+  x.onerror = () => { aviso("msgFirmware", "A conexão caiu. A versão anterior continua; tente de novo."); $("btnFirmware").disabled = false; };
+  $("btnFirmware").disabled = true;
+  x.send(dados);
 };
 
 acertarHora().then(atualizar);
