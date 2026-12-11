@@ -12,6 +12,9 @@ namespace jdb {
 Config config;
 Extras extras;
 
+static const char* const ESPACO = "jdb";
+static const char* const CHAVE = "config";
+
 static void carregarExtras() {
   Preferences p;
   if (!p.begin(ESPACO, true)) return;
@@ -39,9 +42,6 @@ bool salvarExtras() {
   return ok;
 }
 
-
-static const char* const ESPACO = "jdb";
-static const char* const CHAVE = "config";
 
 void carregarConfig() {
   Preferences p;
