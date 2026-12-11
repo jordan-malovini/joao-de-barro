@@ -45,10 +45,10 @@ h1,h2,h3,p{margin:0}
 @media (min-width:900px){
   .app{flex-direction:row}
   .lateral{display:flex;flex-direction:column;gap:6px;width:220px;padding:24px 14px;background:var(--cartao);
-    border-right:1px solid var(--borda);position:sticky;top:0;height:100vh;flex:none}
-  .lateral .marca{margin:0 12px 2px;font-size:18px;white-space:nowrap}
-  .lateral .marca::before{width:30px;height:30px}
-  .lateral a{text-align:left;padding:0 12px;flex:none;font-size:15px}
+    border-right:1px solid var(--borda);position:fixed;left:0;top:0;bottom:0;overflow-y:auto;z-index:10}
+  .app{padding-left:220px}
+  .lateral .marca{margin:0 12px 2px;line-height:1.1}
+  .lateral a{text-align:left;padding:0 12px;flex:none;font-size:16px}
   .navinferior{display:none}
   .conteudo{padding:28px 32px}
   .topo .marca{display:none}
@@ -168,7 +168,7 @@ dialog .acoes-dialogo .btn{flex:1}
 <body>
 <div class="app">
   <nav class="lateral" aria-label="Navegação">
-    <p class="marca">JOÃO DE BARRO</p>
+    <p class="marca"><span>JOÃO DE<br>BARRO</span></p>
     <p class="suave pequeno" style="margin:0 12px 12px">Umidade do solo</p>
     <a href="#painel" data-pagina="painel">Painel</a>
     <a href="#historico" data-pagina="historico">Histórico</a>
