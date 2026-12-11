@@ -62,3 +62,5 @@ Para ver as planilhas em gráficos, use [`tools/painel-drive`](../tools/painel-d
 | umidade_pct | umidade do solo, % |
 | sensor_mV | tensão do sensor, para recalibrar depois |
 | bateria_mV | tensão da bateria |
+
+A placa também manda os limites de cor dos Ajustes (encharcado, atenção, crítico). Eles ficam na aba `limites` da planilha do mês, uma linha por ponto, e o painel usa esses valores para pintar as faixas do gráfico.

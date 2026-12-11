@@ -42,7 +42,7 @@ function semDados(temPasta) {
 
 // leituras: [ponto, "AAAA-MM-DD", "HH:MM", umidade, bateria_mV]
 function lerDados() {
-  const r = { leituras: [], temPasta: false };
+  const r = { leituras: [], limites: {}, temPasta: false };
   const pastas = DriveApp.getFoldersByName(PASTA);
   if (!pastas.hasNext()) return r;
   r.temPasta = true;
@@ -50,11 +50,26 @@ function lerDados() {
   while (arquivos.hasNext()) {
     const arquivo = arquivos.next();
     if (arquivo.getName().indexOf("JOAO DE BARRO ") !== 0) continue;
-    SpreadsheetApp.open(arquivo).getSheets()[0].getDataRange().getDisplayValues().forEach(function (l) {
+    const planilha = SpreadsheetApp.open(arquivo);
+    lerLimites(planilha, arquivo.getName(), r);
+    planilha.getSheets()[0].getDataRange().getDisplayValues().forEach(function (l) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(l[1])) return;  // cabeçalho
       r.leituras.push([String(l[0]).replace(/^'/, ""), l[1], l[2], Number(String(l[3]).replace(",", ".")), Number(l[5])]);
     });
   }
+  Object.keys(r.limites).forEach(function (p) { r.limites[p] = r.limites[p].v; });
   r.leituras.sort(function (a, b) { return (a[1] + a[2]) < (b[1] + b[2]) ? -1 : 1; });
   return r;
+}
+
+// Limites de cor de cada ponto; vale o da planilha mais nova.
+function lerLimites(planilha, nome, r) {
+  const aba = planilha.getSheetByName("limites");
+  if (!aba || aba.getLastRow() < 2) return;
+  aba.getRange(2, 1, aba.getLastRow() - 1, 4).getValues().forEach(function (l) {
+    const ponto = String(l[0]).replace(/^'/, "");
+    const v = [Number(l[1]), Number(l[2]), Number(l[3])];
+    if (!ponto || v.some(function (x) { return !isFinite(x); })) return;
+    if (!r.limites[ponto] || r.limites[ponto].nome < nome) r.limites[ponto] = { nome: nome, v: v };
+  });
 }

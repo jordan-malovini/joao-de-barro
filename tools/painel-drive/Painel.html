@@ -21,13 +21,14 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;
 
 td.n,th.n{text-align:right}select{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 14px}
 .numero small{display:block;margin-top:2px}
+.faixas-cor{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;color:var(--suave);font-size:13px}.faixas-cor b{display:inline-block;width:12px;height:12px;border-radius:3px;opacity:.35;margin:0 6px -1px 0}
 @media (max-width:600px){body{padding:14px}td,th{padding:5px 4px}.qtd{display:none}}</style><main><h1>JOÃO DE BARRO</h1><div class=suave>Registro da umidade do solo</div>
 <nav id=periodos><button data-n=1>Dia</button><button data-n=7>Semana</button><button data-n=30>Mês</button><button data-n=0>Tudo</button>
 <button id=antes title="Período anterior">‹</button><button id=depois title="Próximo período">›</button><span id=intervalo class=suave></span>
 <select id=ponto></select></nav>
 <section id=previsao><h2>Previsão do tempo <small>próximos 7 dias · precisa de internet · fonte: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a></small></h2>
 <form id=local><input id=cidade placeholder="Cidade, ou latitude, longitude"><button>Ver previsão</button><span id=onde class=suave></span></form><div id=dias></div></section>
-<div class=cartoes id=cartoes></div><div class=graficos id=graficos></div>
+<div class=cartoes id=cartoes></div><div class=faixas-cor id=faixasCor></div><div class=graficos id=graficos></div>
 <div class=graficos><section><h2>Por dia <small>umidade %</small></h2><table id=tabela></table></section></div></main>
 <script>
 const D = __DADOS__;
@@ -91,12 +92,20 @@ function grafico(titulo, unidade, tempos, series, op) {
   if (hi === lo) { hi += 1; if (!op.barras) lo -= 1; }
   const folga = (hi - lo) * 0.1;
   hi += folga; if (!op.barras) lo = Math.min(...todos) >= 0 ? Math.max(0, lo - folga) : lo - folga;
+  if (op.faixas) { lo = 0; hi = 100; }  // umidade com faixas: escala fixa de 0 a 100 %
   const n = tempos.length, passo = (L - E - Dr) / n;
   const t0 = op.categorias ? 0 : tempos[0], t1 = op.categorias ? 0 : tempos[n-1];
   const x = i => op.categorias || op.barras || t1 === t0 ? E + passo * (i + .5) : E + 6 + (L - E - Dr - 12) * (tempos[i] - t0) / (t1 - t0);
   const y = v => T + (A - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = el("svg", {viewBox: "0 0 " + L + " " + A, role: "img", "aria-label": titulo}, s);
   const casas = op.casas ?? (hi > 5000 ? 0 : 1);
+  // Faixas de cor no fundo, iguais às da página da placa.
+  if (op.faixas) {
+    const [enc, ate, cri] = op.faixas;
+    [[enc, 100, "--agua"], [ate, enc, "--destaque"], [cri, ate, "--calor"], [0, cri, "--erro"]].forEach(([de, ateV, cor]) => {
+      if (ateV > de) el("rect", {x: E, y: y(ateV), width: L - E - Dr, height: y(de) - y(ateV), fill: "var(" + cor + ")", opacity: .12}, svg);
+    });
+  }
   for (let k = 0; k < 5; k++) {
     const v = lo + (hi - lo) * k / 4;
     el("line", {x1: E, x2: L - Dr, y1: y(v), y2: y(v), stroke: "var(--borda)"}, svg);
@@ -191,7 +200,10 @@ function desenhar() {
   const nomeDe = p => nomes.length > 1 ? p : null;
   document.getElementById("graficos").innerHTML = "";
   const op = {hora: porHora, todos: tamanho === 1 || tamanho === 30};
-  grafico("Umidade do solo" + (porHora ? "" : " (média do dia)"), "%", tempos, nomes.map(p => ({nome: nomeDe(p) || "Umidade", cor: corDo(p), valores: serie(p, "u")})), op);
+  const lim = D.limites && (D.limites[escolhido || nomes[0]]) || [85, 45, 30];
+  document.getElementById("faixasCor").innerHTML = [["--agua", "Encharcado", "acima de " + lim[0]], ["--destaque", "Ideal", lim[1] + " a " + lim[0]], ["--calor", "Atenção", lim[2] + " a " + lim[1]], ["--erro", "Crítico", "abaixo de " + lim[2]]]
+    .map(f => "<span><b style='background:var(" + f[0] + ")'></b>" + f[1] + " <small>" + f[2] + " %</small></span>").join("");
+  grafico("Umidade do solo" + (porHora ? "" : " (média do dia)"), "%", tempos, nomes.map(p => ({nome: nomeDe(p) || "Umidade", cor: corDo(p), valores: serie(p, "u")})), {...op, faixas: lim, casas: 0});
   grafico("Bateria" + (porHora ? "" : " (média do dia)"), "V", tempos, nomes.map(p => ({nome: nomeDe(p) || "Bateria", cor: corDo(p), valores: serie(p, "b")})), {...op, casas: 2});
 
   const porDia = new Map();
