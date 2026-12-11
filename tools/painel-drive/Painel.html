@@ -1,0 +1,104 @@
+<!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>Painel João de Barro</title><style>
+:root{--fundo:#F6F4EE;--cartao:#FFFFFF;--texto:#1B2A22;--suave:#55635B;--borda:#DDD8C9;--destaque:#2F6B4F;--chip:#E3EFE8;--agua:#2B6CA3;--calor:#B7791F;--erro:#B42318}
+body{margin:0;padding:24px;background:var(--fundo);color:var(--texto);font:15px system-ui,"Segoe UI",sans-serif}
+main{max-width:1340px;margin:auto}h1{margin:0;color:var(--destaque)}h2{font-size:16px;margin:0 0 8px}
+small,.suave{color:var(--suave);font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+button,select{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.ativo{background:var(--destaque);border-color:var(--destaque);color:#fff}button:disabled{opacity:.4;cursor:default}
+.cartoes{display:grid;gap:14px;margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+section,.numero{background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:16px}
+section{margin-top:14px}.numero b{display:block;font-size:28px;margin-top:4px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--suave);font-size:11px}
+.legenda{min-height:20px;margin:0 0 4px;color:var(--suave);font-size:13px}.legenda i{display:inline-block;width:12px;height:3px;margin:0 5px 3px 0}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--borda)}td.n,th.n{text-align:right}
+</style><main><h1>JOÃO DE BARRO</h1><div class=suave>Umidade do solo, do Google Drive</div>
+<nav id=periodos><button data-n=1>Dia</button><button data-n=7>Semana</button><button data-n=30>Mês</button><button data-n=0>Tudo</button>
+<button id=antes title="Período anterior">‹</button><button id=depois title="Próximo período">›</button><span id=intervalo class=suave></span>
+<select id=ponto></select></nav>
+<div class=cartoes id=cartoes></div>
+<section><h2>Umidade <small>%</small></h2><p class=legenda id=legenda>&nbsp;</p><svg id=grafico></svg></section>
+<section><h2>Por dia</h2><table id=dias></table></section></main>
+<script>
+const D = __DADOS__;
+const DIA = 864e5, ms = (d, h) => Date.parse(d + "T" + (h || "00:00") + ":00Z");
+const br = (v, c = 0) => v == null ? "–" : v.toFixed(c).replace(".", ",");
+const curto = t => new Date(t).toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/");
+const pontos = [...new Set(D.leituras.map(l => l[0]))];
+const CORES = ["#1B2A22", "#2B6CA3", "#B7791F", "#2F6B4F", "#B42318", "#6B4FA3"];
+const todas = D.leituras.map(l => ({p: l[0], t: ms(l[1], l[2]), u: l[3], b: l[4]}));
+const primeiro = ms(D.leituras[0][1]), ultimo = ms(D.leituras[D.leituras.length - 1][1]);
+let tamanho = 7, fim = ultimo;
+document.getElementById("ponto").innerHTML = (pontos.length > 1 ? "<option value=''>Todos os pontos</option>" : "") + pontos.map(p => `<option>${p.replace(/</g, "&lt;")}</option>`).join("");
+
+function el(nome, attrs, pai) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (pai) pai.appendChild(e);
+  return e;
+}
+
+function desenhar() {
+  const t1 = tamanho ? fim + DIA : ultimo + DIA, t0 = tamanho ? t1 - tamanho * DIA : primeiro;
+  document.querySelectorAll("#periodos [data-n]").forEach(b => b.classList.toggle("ativo", +b.dataset.n === tamanho));
+  document.getElementById("antes").disabled = !tamanho || t0 <= primeiro;
+  document.getElementById("depois").disabled = !tamanho || fim >= ultimo;
+  document.getElementById("intervalo").textContent = tamanho === 1 ? curto(t0) : curto(t0) + " a " + curto(t1 - DIA);
+  const escolhido = document.getElementById("ponto").value;
+  const lista = todas.filter(l => l.t >= t0 && l.t < t1 && (!escolhido || l.p === escolhido));
+  const us = lista.map(l => l.u);
+  const ult = lista[lista.length - 1];
+  document.getElementById("cartoes").innerHTML = [
+    ["Última leitura", ult ? br(ult.u, 1) + " %" : "–", ult ? curto(ult.t) + " " + new Date(ult.t).toISOString().slice(11, 16) : ""],
+    ["Média", us.length ? br(us.reduce((a, b) => a + b, 0) / us.length) + " %" : "–", us.length + " leituras"],
+    ["Mínima", us.length ? br(Math.min(...us)) + " %" : "–", ""],
+    ["Máxima", us.length ? br(Math.max(...us)) + " %" : "–", ""]
+  ].map(c => `<div class=numero><span class=suave>${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></div>`).join("");
+
+  // gráfico: uma linha por ponto, médias por bloco (30 min no dia, 2 h na semana, 6 h no mês)
+  const svg = document.getElementById("grafico"); svg.innerHTML = "";
+  const L = Math.max(600, svg.clientWidth || 1200), A = 320, E = 40, Dd = 10, T = 10, B = 26;
+  svg.setAttribute("viewBox", `0 0 ${L} ${A}`);
+  const x = t => E + (t - t0) / (t1 - t0) * (L - E - Dd), y = u => T + (100 - u) / 100 * (A - T - B);
+  for (const u of [0, 25, 50, 75, 100]) {
+    el("line", {x1: E, x2: L - Dd, y1: y(u), y2: y(u), stroke: "#E6E2D6"}, svg);
+    el("text", {x: E - 6, y: y(u) + 4, "text-anchor": "end"}, svg).textContent = u;
+  }
+  const dias = Math.round((t1 - t0) / DIA), pulo = Math.max(1, Math.ceil(dias / 15));
+  for (let d = 0; d < dias; d += pulo) {
+    el("line", {x1: x(t0 + d * DIA), x2: x(t0 + d * DIA), y1: T, y2: A - B, stroke: "#EFECE3"}, svg);
+    el("text", {x: x(t0 + d * DIA) + 3, y: A - 8}, svg).textContent = curto(t0 + d * DIA);
+  }
+  if (dias === 1) for (let h = 0; h < 24; h += 2) el("text", {x: x(t0 + h * 36e5) + 3, y: A - 8}, svg).textContent = h + "h";
+  const bloco = dias <= 1 ? 18e5 : dias <= 7 ? 72e5 : dias <= 31 ? 216e5 : DIA;
+  const nomes = escolhido ? [escolhido] : pontos;
+  document.getElementById("legenda").innerHTML = nomes.map((p, i) => `<i style="background:${CORES[pontos.indexOf(p) % CORES.length]}"></i>${p}`).join(" &nbsp; ");
+  for (const p of nomes) {
+    const g = new Map();
+    for (const l of lista) if (l.p === p) { const k = Math.floor((l.t - t0) / bloco); const v = g.get(k) || [0, 0]; v[0] += l.u; v[1]++; g.set(k, v); }
+    let d = "", ant = null;
+    for (const [k, v] of [...g.entries()].sort((a, b) => a[0] - b[0])) {
+      d += (ant === null || k - ant > 2 ? "M" : "L") + x(t0 + (k + .5) * bloco).toFixed(1) + "," + y(v[0] / v[1]).toFixed(1);
+      ant = k;
+    }
+    if (d) el("path", {d, fill: "none", stroke: CORES[pontos.indexOf(p) % CORES.length], "stroke-width": 2.2, "stroke-linejoin": "round"}, svg);
+  }
+
+  // tabela por dia
+  const porDia = new Map();
+  for (const l of lista) { const k = curto(l.t) + "|" + l.p; const v = porDia.get(k) || {d: l.t, p: l.p, s: 0, n: 0, mi: 101, ma: -1}; v.s += l.u; v.n++; v.mi = Math.min(v.mi, l.u); v.ma = Math.max(v.ma, l.u); porDia.set(k, v); }
+  document.getElementById("dias").innerHTML = "<tr><th>Dia</th><th>Ponto</th><th class=n>Mín</th><th class=n>Média</th><th class=n>Máx</th></tr>" +
+    [...porDia.values()].sort((a, b) => b.d - a.d).map(v => `<tr><td>${curto(v.d)}</td><td>${v.p}</td><td class=n>${br(v.mi)}</td><td class=n>${br(v.s / v.n)}</td><td class=n>${br(v.ma)}</td></tr>`).join("");
+}
+document.getElementById("periodos").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.n) { tamanho = +b.dataset.n; fim = ultimo; }
+  else if (b.id === "antes") fim -= tamanho * DIA;
+  else if (b.id === "depois") fim = Math.min(ultimo, fim + tamanho * DIA);
+  desenhar();
+});
+document.getElementById("ponto").onchange = desenhar;
+addEventListener("resize", desenhar);
+desenhar();
+</script>
