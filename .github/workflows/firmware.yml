@@ -8,7 +8,10 @@ name: Firmware
 
 on:
   push:
-    branches: [main, claude/compilar-firmware]
+    branches: [main]
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  # Em PR só compila e testa (o arquivo fica em Artifacts); publica só na main.
+  pull_request:
     paths: ["firmware/**", ".github/workflows/firmware.yml"]
   workflow_dispatch:
 
@@ -59,6 +62,7 @@ jobs:
           path: firmware/saida/*.bin
 
       - name: Publicar em Releases
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

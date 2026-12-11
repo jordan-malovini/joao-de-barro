@@ -235,7 +235,8 @@ function mostrarEstado(e) {
   $("numero").textContent = "Umidade: " + l.umidade.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " %";
   $("quando").textContent = "Última leitura: " + (e.hora_valida ? ha(e.agora - l.tempo) : "hora ainda não acertada");
   $("bateria").textContent = BATERIA[l.bateria] || l.bateria;
-  $("desliga").textContent = "Wi-Fi desliga em " + Math.max(1, Math.round(e.desliga_em_s / 60)) + " min sem uso";
+  $("desliga").textContent = e.bancada ? "Modo bancada: Wi-Fi sempre ligado"
+    : "Wi-Fi desliga em " + Math.max(1, Math.round(e.desliga_em_s / 60)) + " min sem uso";
 }
 
 function desenharGrafico(pontos) {
