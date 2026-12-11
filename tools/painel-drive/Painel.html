@@ -1,36 +1,58 @@
 <!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width">
 <title>Painel João de Barro</title><style>
-:root{--fundo:#F6F4EE;--cartao:#FFFFFF;--texto:#1B2A22;--suave:#55635B;--borda:#DDD8C9;--destaque:#2F6B4F;--chip:#E3EFE8;--agua:#2B6CA3;--calor:#B7791F;--erro:#B42318}
+:root{--fundo:#F6F4EE;--cartao:#FFFFFF;--texto:#1B2A22;--suave:#55635B;--borda:#DDD8C9;--destaque:#2F6B4F;--chip:#E3EFE8;--agua:#2B6CA3;--calor:#B7791F;--erro:#B42318;--roxo:#6B4FA3;--escuro:#1B2A22}
 body{margin:0;padding:24px;background:var(--fundo);color:var(--texto);font:15px system-ui,"Segoe UI",sans-serif}
 main{max-width:1340px;margin:auto}h1{margin:0;color:var(--destaque)}h2{font-size:16px;margin:0 0 8px}
 small,.suave{color:var(--suave);font-weight:400}
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
-button,select{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 14px;cursor:pointer}
+button{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 14px;cursor:pointer}
 button.ativo{background:var(--destaque);border-color:var(--destaque);color:#fff}button:disabled{opacity:.4;cursor:default}
-.cartoes{display:grid;gap:14px;margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.cartoes,.graficos{display:grid;gap:14px;margin-top:14px}.cartoes{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.graficos{grid-template-columns:1fr}
 section,.numero{background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:16px}
-section{margin-top:14px}.numero b{display:block;font-size:28px;margin-top:4px}
+.numero b{display:block;font-size:28px;margin-top:4px}
 svg{width:100%;height:auto;display:block}svg text{fill:var(--suave);font-size:11px}
+#previsao{margin-top:14px}#previsao form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input{font:inherit;color:var(--texto);border:1px solid var(--borda);border-radius:10px;padding:8px 12px;min-width:240px}
+#dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+#dias div{background:var(--chip);border-radius:10px;padding:10px}#dias b{display:block;font-size:20px}
 .legenda{min-height:20px;margin:0 0 4px;color:var(--suave);font-size:13px}.legenda i{display:inline-block;width:12px;height:3px;margin:0 5px 3px 0}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--borda)}td.n,th.n{text-align:right}
-</style><main><h1>JOÃO DE BARRO</h1><div class=suave>Umidade do solo, do Google Drive</div>
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--borda)}
+
+td.n,th.n{text-align:right}select{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 14px}
+.numero small{display:block;margin-top:2px}
+@media (max-width:600px){body{padding:14px}td,th{padding:5px 4px}.qtd{display:none}}</style><main><h1>JOÃO DE BARRO</h1><div class=suave>Registro da umidade do solo</div>
 <nav id=periodos><button data-n=1>Dia</button><button data-n=7>Semana</button><button data-n=30>Mês</button><button data-n=0>Tudo</button>
 <button id=antes title="Período anterior">‹</button><button id=depois title="Próximo período">›</button><span id=intervalo class=suave></span>
 <select id=ponto></select></nav>
-<div class=cartoes id=cartoes></div>
-<section><h2>Umidade <small>%</small></h2><p class=legenda id=legenda>&nbsp;</p><svg id=grafico></svg></section>
-<section><h2>Por dia</h2><table id=dias></table></section></main>
+<section id=previsao><h2>Previsão do tempo <small>próximos 7 dias · precisa de internet · fonte: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a></small></h2>
+<form id=local><input id=cidade placeholder="Cidade, ou latitude, longitude"><button>Ver previsão</button><span id=onde class=suave></span></form><div id=dias></div></section>
+<div class=cartoes id=cartoes></div><div class=graficos id=graficos></div>
+<div class=graficos><section><h2>Por dia <small>umidade %</small></h2><table id=tabela></table></section></div></main>
 <script>
 const D = __DADOS__;
-const DIA = 864e5, ms = (d, h) => Date.parse(d + "T" + (h || "00:00") + ":00Z");
-const br = (v, c = 0) => v == null ? "–" : v.toFixed(c).replace(".", ",");
+const DIA = 864e5, ms = d => Date.parse(d + "T00:00:00Z");
+const br = (v, c = 1) => v == null ? "–" : v.toFixed(c).replace(".", ",");
 const curto = t => new Date(t).toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/");
-const pontos = [...new Set(D.leituras.map(l => l[0]))];
-const CORES = ["#1B2A22", "#2B6CA3", "#B7791F", "#2F6B4F", "#B42318", "#6B4FA3"];
-const todas = D.leituras.map(l => ({p: l[0], t: ms(l[1], l[2]), u: l[3], b: l[4]}));
-const primeiro = ms(D.leituras[0][1]), ultimo = ms(D.leituras[D.leituras.length - 1][1]);
+const comHora = t => curto(t) + " " + new Date(t).toISOString().slice(11, 13) + "h";
+const validos = v => v.filter(x => x != null);
+const media = v => validos(v).length ? validos(v).reduce((a, b) => a + b, 0) / validos(v).length : null;
+const maior = v => validos(v).length ? Math.max(...validos(v)) : null;
+const menor = v => validos(v).length ? Math.min(...validos(v)) : null;
+const minutos = h => { const p = String(h).split(":"); return parseInt(p[0], 10) * 60 + (parseInt(p[1], 10) || 0); };
+const iso = d => new Date(d).toISOString().slice(0, 10);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+// leituras: [ponto, "AAAA-MM-DD", "HH:MM", umidade %, bateria mV]
+const todas = D.leituras.map(l => ({p: l[0], d: l[1], t: ms(l[1]) + minutos(l[2]) * 6e4, u: Number.isFinite(l[3]) ? l[3] : null, b: l[4] > 0 ? l[4] / 1000 : null}))
+  .filter(l => Number.isFinite(l.t));
+const pontos = [...new Set(todas.map(l => l.p))];
+const COR = ["--destaque", "--agua", "--calor", "--roxo", "--erro", "--escuro"];
+const corDo = p => COR[pontos.indexOf(p) % COR.length];
+const diasComDado = [...new Set(todas.map(l => l.d))].sort();
+const primeiro = ms(diasComDado[0]), ultimo = ms(diasComDado[diasComDado.length - 1]);
 let tamanho = 7, fim = ultimo;
-document.getElementById("ponto").innerHTML = (pontos.length > 1 ? "<option value=''>Todos os pontos</option>" : "") + pontos.map(p => `<option>${p.replace(/</g, "&lt;")}</option>`).join("");
+document.getElementById("ponto").innerHTML = (pontos.length > 1 ? "<option value=''>Todos os pontos</option>" : "") + pontos.map(p => "<option>" + esc(p) + "</option>").join("");
+document.getElementById("ponto").hidden = pontos.length < 2;
 
 function el(nome, attrs, pai) {
   const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
@@ -39,66 +61,194 @@ function el(nome, attrs, pai) {
   return e;
 }
 
-function desenhar() {
-  const t1 = tamanho ? fim + DIA : ultimo + DIA, t0 = tamanho ? t1 - tamanho * DIA : primeiro;
-  document.querySelectorAll("#periodos [data-n]").forEach(b => b.classList.toggle("ativo", +b.dataset.n === tamanho));
-  document.getElementById("antes").disabled = !tamanho || t0 <= primeiro;
-  document.getElementById("depois").disabled = !tamanho || fim >= ultimo;
-  document.getElementById("intervalo").textContent = tamanho === 1 ? curto(t0) : curto(t0) + " a " + curto(t1 - DIA);
-  const escolhido = document.getElementById("ponto").value;
-  const lista = todas.filter(l => l.t >= t0 && l.t < t1 && (!escolhido || l.p === escolhido));
-  const us = lista.map(l => l.u);
-  const ult = lista[lista.length - 1];
-  document.getElementById("cartoes").innerHTML = [
-    ["Última leitura", ult ? br(ult.u, 1) + " %" : "–", ult ? curto(ult.t) + " " + new Date(ult.t).toISOString().slice(11, 16) : ""],
-    ["Média", us.length ? br(us.reduce((a, b) => a + b, 0) / us.length) + " %" : "–", us.length + " leituras"],
-    ["Mínima", us.length ? br(Math.min(...us)) + " %" : "–", ""],
-    ["Máxima", us.length ? br(Math.max(...us)) + " %" : "–", ""]
-  ].map(c => `<div class=numero><span class=suave>${c[0]}</span><b>${c[1]}</b><small>${c[2]}</small></div>`).join("");
-
-  // gráfico: uma linha por ponto, médias por bloco (30 min no dia, 2 h na semana, 6 h no mês)
-  const svg = document.getElementById("grafico"); svg.innerHTML = "";
-  const L = Math.max(600, svg.clientWidth || 1200), A = 320, E = 40, Dd = 10, T = 10, B = 26;
-  svg.setAttribute("viewBox", `0 0 ${L} ${A}`);
-  const x = t => E + (t - t0) / (t1 - t0) * (L - E - Dd), y = u => T + (100 - u) / 100 * (A - T - B);
-  for (const u of [0, 25, 50, 75, 100]) {
-    el("line", {x1: E, x2: L - Dd, y1: y(u), y2: y(u), stroke: "#E6E2D6"}, svg);
-    el("text", {x: E - 6, y: y(u) + 4, "text-anchor": "end"}, svg).textContent = u;
+// Curva monótona (Fritsch-Carlson): arredonda sem inventar picos entre os pontos.
+function curva(p) {
+  if (p.length < 2) return "";
+  const n = p.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) { const dx = p[i+1][0] - p[i][0]; d.push(dx > 0 ? (p[i+1][1] - p[i][1]) / dx : 0); }
+  m.push(d[0]);
+  for (let i = 1; i < n - 1; i++) m.push(d[i-1] * d[i] <= 0 ? 0 : 2 / (1 / d[i-1] + 1 / d[i]));
+  m.push(d[n-2]);
+  let s = "M" + p[0][0] + "," + p[0][1];
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i+1][0] - p[i][0]) / 3;
+    s += "C" + (p[i][0] + h) + "," + (p[i][1] + m[i] * h) + " " + (p[i+1][0] - h) + "," + (p[i+1][1] - m[i+1] * h) + " " + p[i+1][0] + "," + p[i+1][1];
   }
-  const dias = Math.round((t1 - t0) / DIA), pulo = Math.max(1, Math.ceil(dias / 15));
-  for (let d = 0; d < dias; d += pulo) {
-    el("line", {x1: x(t0 + d * DIA), x2: x(t0 + d * DIA), y1: T, y2: A - B, stroke: "#EFECE3"}, svg);
-    el("text", {x: x(t0 + d * DIA) + 3, y: A - 8}, svg).textContent = curto(t0 + d * DIA);
-  }
-  if (dias === 1) for (let h = 0; h < 24; h += 2) el("text", {x: x(t0 + h * 36e5) + 3, y: A - 8}, svg).textContent = h + "h";
-  const bloco = dias <= 1 ? 18e5 : dias <= 7 ? 72e5 : dias <= 31 ? 216e5 : DIA;
-  const nomes = escolhido ? [escolhido] : pontos;
-  document.getElementById("legenda").innerHTML = nomes.map((p, i) => `<i style="background:${CORES[pontos.indexOf(p) % CORES.length]}"></i>${p}`).join(" &nbsp; ");
-  for (const p of nomes) {
-    const g = new Map();
-    for (const l of lista) if (l.p === p) { const k = Math.floor((l.t - t0) / bloco); const v = g.get(k) || [0, 0]; v[0] += l.u; v[1]++; g.set(k, v); }
-    let d = "", ant = null;
-    for (const [k, v] of [...g.entries()].sort((a, b) => a[0] - b[0])) {
-      d += (ant === null || k - ant > 2 ? "M" : "L") + x(t0 + (k + .5) * bloco).toFixed(1) + "," + y(v[0] / v[1]).toFixed(1);
-      ant = k;
-    }
-    if (d) el("path", {d, fill: "none", stroke: CORES[pontos.indexOf(p) % CORES.length], "stroke-width": 2.2, "stroke-linejoin": "round"}, svg);
-  }
-
-  // tabela por dia
-  const porDia = new Map();
-  for (const l of lista) { const k = curto(l.t) + "|" + l.p; const v = porDia.get(k) || {d: l.t, p: l.p, s: 0, n: 0, mi: 101, ma: -1}; v.s += l.u; v.n++; v.mi = Math.min(v.mi, l.u); v.ma = Math.max(v.ma, l.u); porDia.set(k, v); }
-  document.getElementById("dias").innerHTML = "<tr><th>Dia</th><th>Ponto</th><th class=n>Mín</th><th class=n>Média</th><th class=n>Máx</th></tr>" +
-    [...porDia.values()].sort((a, b) => b.d - a.d).map(v => `<tr><td>${curto(v.d)}</td><td>${v.p}</td><td class=n>${br(v.mi)}</td><td class=n>${br(v.s / v.n)}</td><td class=n>${br(v.ma)}</td></tr>`).join("");
+  return s;
 }
-document.getElementById("periodos").addEventListener("click", ev => {
-  const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.n) { tamanho = +b.dataset.n; fim = ultimo; }
-  else if (b.id === "antes") fim -= tamanho * DIA;
-  else if (b.id === "depois") fim = Math.min(ultimo, fim + tamanho * DIA);
-  desenhar();
-});
+
+function grafico(titulo, unidade, tempos, series, op) {
+  const s = document.createElement("section");
+  s.innerHTML = "<h2>" + titulo + " <small>" + unidade + "</small></h2><p class=legenda></p>";
+  document.getElementById("graficos").appendChild(s);
+  const legenda = s.querySelector(".legenda");
+  const fixa = series.length > 1 ? series.map(x => "<span><i style='background:var(" + x.cor + ")'></i>" + x.nome + "&nbsp;&nbsp;</span>").join("") : "";
+  legenda.innerHTML = fixa;
+  const todos = validos(series.flatMap(x => x.valores));
+  if (!todos.length) { legenda.textContent = "Sem leituras neste período."; return; }
+  const L = 1320, A = 230, E = 52, Dr = 12, T = 8, B = 26;
+  let lo = op.barras ? 0 : Math.min(...todos), hi = Math.max(...todos);
+  if (hi === lo) { hi += 1; if (!op.barras) lo -= 1; }
+  const folga = (hi - lo) * 0.1;
+  hi += folga; if (!op.barras) lo = Math.min(...todos) >= 0 ? Math.max(0, lo - folga) : lo - folga;
+  const n = tempos.length, passo = (L - E - Dr) / n;
+  const t0 = op.categorias ? 0 : tempos[0], t1 = op.categorias ? 0 : tempos[n-1];
+  const x = i => op.categorias || op.barras || t1 === t0 ? E + passo * (i + .5) : E + 6 + (L - E - Dr - 12) * (tempos[i] - t0) / (t1 - t0);
+  const y = v => T + (A - T - B) * (1 - (v - lo) / (hi - lo));
+  const svg = el("svg", {viewBox: "0 0 " + L + " " + A, role: "img", "aria-label": titulo}, s);
+  const casas = op.casas ?? (hi > 5000 ? 0 : 1);
+  for (let k = 0; k < 5; k++) {
+    const v = lo + (hi - lo) * k / 4;
+    el("line", {x1: E, x2: L - Dr, y1: y(v), y2: y(v), stroke: "var(--borda)"}, svg);
+    el("text", {x: E - 6, y: y(v) + 4, "text-anchor": "end"}, svg).textContent = br(v, casas);
+  }
+  const rotulo = i => op.categorias ? tempos[i] : op.hora ? comHora(tempos[i]) : curto(tempos[i]);
+  const pulo = op.todos ? Math.max(1, Math.round(n / 24)) : Math.max(1, Math.ceil(n / 16));
+  for (let i = 0; i < n; i += pulo) {
+    if (op.hora && !op.todos) break;
+    el("text", {x: Math.min(L - 18, Math.max(E + 14, x(i))), y: A - 8, "text-anchor": "middle"}, svg).textContent = op.hora && op.todos ? new Date(tempos[i]).toISOString().slice(11, 13) + "h" : rotulo(i);
+  }
+  // Na Semana, um rótulo no começo de cada dia.
+  if (op.hora && !op.todos) tempos.forEach((q, i) => { if (i === 0 || Math.floor(q / DIA) !== Math.floor(tempos[i-1] / DIA)) el("text", {x: Math.max(E + 14, x(i)), y: A - 8, "text-anchor": "middle"}, svg).textContent = curto(q); });
+  for (const serie of series) {
+    const cor = "var(" + serie.cor + ")";
+    if (op.barras) {
+      const w = Math.min(36, Math.max(2, passo - 2));
+      serie.valores.forEach((v, i) => { if (v) el("rect", {x: x(i) - w / 2, y: y(v), width: w, height: y(0) - y(v), rx: Math.min(3, w / 2), fill: cor}, svg); });
+      continue;
+    }
+    // A linha só se interrompe quando faltam leituras por mais de um dia.
+    let trecho = [], anterior = null;
+    const desenhar = () => {
+      if (trecho.length > 1) el("path", {d: curva(trecho), fill: "none", stroke: cor, "stroke-width": 2, "stroke-linecap": "round"}, svg);
+      else if (trecho.length === 1) el("circle", {cx: trecho[0][0], cy: trecho[0][1], r: 3, fill: cor}, svg);
+      trecho = [];
+    };
+    serie.valores.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v)) return;
+      if (anterior != null && tempos[i] - anterior > DIA) desenhar();
+      trecho.push([x(i), y(v)]); anterior = tempos[i];
+    });
+    desenhar();
+  }
+  const guia = el("line", {y1: T, y2: A - B, stroke: "var(--suave)", "stroke-dasharray": "3 3", visibility: "hidden"}, svg);
+  svg.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * L / r.width;
+    let i = 0;
+    for (let k = 1; k < n; k++) if (Math.abs(x(k) - px) < Math.abs(x(i) - px)) i = k;
+    guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible");
+    legenda.textContent = rotulo(i) + ": " + series.map(q => (series.length > 1 ? q.nome + " " : "") + br(q.valores[i], casas) + " " + unidade).join(" · ");
+  });
+  svg.addEventListener("pointerleave", () => { guia.setAttribute("visibility", "hidden"); legenda.innerHTML = fixa; });
+}
+
+function desenhar() {
+  const ini = tamanho ? fim - (tamanho - 1) * DIA : primeiro, ate = tamanho ? fim : ultimo;
+  const dentro = d => ms(d) >= ini && ms(d) <= ate;
+  const escolhido = document.getElementById("ponto").value;
+  const lista = todas.filter(l => dentro(l.d) && (!escolhido || l.p === escolhido));
+  const nomes = escolhido ? [escolhido] : pontos;
+  const porHora = !!tamanho && tamanho <= 7;
+  document.querySelectorAll("[data-n]").forEach(b => b.classList.toggle("ativo", +b.dataset.n === tamanho));
+  document.getElementById("antes").disabled = !tamanho || ini <= primeiro;
+  document.getElementById("depois").disabled = !tamanho || fim >= ultimo;
+  const periodo = tamanho === 1 || Math.max(ini, primeiro) === ate ? curto(ate) : curto(Math.max(ini, primeiro)) + " a " + curto(ate);
+  document.getElementById("intervalo").textContent = periodo + (porHora ? " · por hora" : " · resumo por dia");
+
+  const us = lista.map(l => l.u), ult = lista[lista.length - 1];
+  const bat = lista.filter(l => l.b != null), ultBat = bat[bat.length - 1];
+  document.getElementById("cartoes").innerHTML = [
+    ["Última leitura", ult ? br(ult.u) + " %" : "–", ult ? curto(ult.t) + " " + new Date(ult.t).toISOString().slice(11, 16) : ""],
+    ["Média", br(media(us)) + " %", validos(us).length + " leituras"],
+    ["Menor e maior", br(menor(us)) + " a " + br(maior(us)) + " %", ""],
+    ["Bateria", ultBat ? br(ultBat.b, 2) + " V" : "–", ""],
+  ].map(c => "<div class=numero><span class=suave>" + c[0] + "</span><b>" + c[1] + "</b><small class=suave>" + c[2] + "</small></div>").join("");
+
+  // Eixo como no Sabiá: no Dia as 24 horas, na Semana cada leitura,
+  // no Mês todos os dias (mesmo sem leitura) e em Tudo os dias com leitura.
+  let tempos, chave;
+  if (tamanho === 1) {
+    let passo = 60;
+    const mins = [...new Set(lista.map(l => minutos(new Date(l.t).toISOString().slice(11, 16))))].sort((a, b) => a - b);
+    for (let k = 1; k < mins.length; k++) passo = Math.min(passo, Math.max(10, mins[k] - mins[k - 1]));
+    tempos = Array.from({length: Math.ceil(1440 / passo)}, (_, k) => ate + k * passo * 6e4);
+    chave = l => ate + Math.floor((l.t - ate) / (passo * 6e4)) * passo * 6e4;
+  } else if (porHora) {
+    tempos = [...new Set(lista.map(l => l.t))].sort((a, b) => a - b);
+    chave = l => l.t;
+  } else {
+    const dias = [];
+    if (tamanho === 30) for (let d = Math.max(ini, primeiro); d <= ate; d += DIA) dias.push(d);
+    else dias.push(...[...new Set(lista.map(l => l.d))].sort().map(ms));
+    tempos = dias;
+    chave = l => ms(l.d);
+  }
+  const serie = (p, campo) => {
+    const g = new Map();
+    for (const l of lista) if (l.p === p && l[campo] != null) { const k = chave(l); (g.get(k) || g.set(k, []).get(k)).push(l[campo]); }
+    return tempos.map(t => g.has(t) ? media(g.get(t)) : null);
+  };
+  const nomeDe = p => nomes.length > 1 ? p : null;
+  document.getElementById("graficos").innerHTML = "";
+  const op = {hora: porHora, todos: tamanho === 1 || tamanho === 30};
+  grafico("Umidade do solo" + (porHora ? "" : " (média do dia)"), "%", tempos, nomes.map(p => ({nome: nomeDe(p) || "Umidade", cor: corDo(p), valores: serie(p, "u")})), op);
+  grafico("Bateria" + (porHora ? "" : " (média do dia)"), "V", tempos, nomes.map(p => ({nome: nomeDe(p) || "Bateria", cor: corDo(p), valores: serie(p, "b")})), {...op, casas: 2});
+
+  const porDia = new Map();
+  for (const l of lista) if (l.u != null) { const k = l.d + "|" + l.p; (porDia.get(k) || porDia.set(k, {d: l.d, p: l.p, v: []}).get(k)).v.push(l.u); }
+  const varios = nomes.length > 1;
+  const tabela = document.getElementById("tabela");
+  tabela.innerHTML = "<tr><th>Dia</th>" + (varios ? "<th>Ponto</th>" : "") + "<th class=n>Menor</th><th class=n>Média</th><th class=n>Maior</th><th class='n qtd'>Leituras</th></tr>" +
+    [...porDia.values()].sort((a, b) => a.d < b.d ? 1 : -1).map(v => "<tr><td>" + curto(ms(v.d)) + "</td>" + (varios ? "<td>" + esc(v.p) + "</td>" : "") +
+      "<td class=n>" + br(menor(v.v)) + "</td><td class=n>" + br(media(v.v)) + "</td><td class=n>" + br(maior(v.v)) + "</td><td class='n qtd'>" + v.v.length + "</td></tr>").join("");
+}
+
+document.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { tamanho = +b.dataset.n; fim = ultimo; desenhar(); });
+document.getElementById("antes").onclick = () => { fim -= tamanho * DIA; desenhar(); };
+document.getElementById("depois").onclick = () => { fim = Math.min(ultimo, fim + tamanho * DIA); desenhar(); };
 document.getElementById("ponto").onchange = desenhar;
-addEventListener("resize", desenhar);
 desenhar();
-</script>
+
+// Previsão: é do dia de hoje em diante e não depende do período escolhido.
+const CEU = c => c === 0 ? "Céu limpo" : c <= 2 ? "Poucas nuvens" : c === 3 ? "Nublado" : c <= 48 ? "Neblina"
+  : c <= 57 ? "Garoa" : c <= 67 ? "Chuva" : c <= 77 ? "Neve" : c <= 82 ? "Pancadas de chuva" : c <= 86 ? "Neve" : "Trovoada";
+const guardar = v => { try { localStorage.setItem("jdbLocal", v); } catch (e) {} };
+const lembrado = () => { try { return localStorage.getItem("jdbLocal"); } catch (e) { return null; } };
+async function pedir(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("serviço");
+  return r.json();
+}
+async function prever(texto) {
+  const onde = document.getElementById("onde"), caixa = document.getElementById("dias");
+  caixa.innerHTML = ""; onde.textContent = "Buscando...";
+  try {
+    let lat, lon, nome = texto;
+    const par = texto.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (par) { lat = par[1]; lon = par[2]; }
+    else {
+      const g = await pedir("https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=" + encodeURIComponent(texto.trim()));
+      if (!g.results) { onde.textContent = "Cidade não encontrada. Tente só o nome, ou latitude, longitude."; return; }
+      const l = g.results[0];
+      lat = l.latitude; lon = l.longitude; nome = [l.name, l.admin1, l.country].filter(Boolean).join(", ");
+    }
+    const p = await pedir("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=7");
+    const q = p.daily;
+    q.time.forEach((dia, i) => {
+      const c = document.createElement("div");
+      const semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][new Date(ms(dia)).getUTCDay()];
+      c.innerHTML = "<span class=suave>" + semana + " " + curto(ms(dia)) + "</span><br>" + CEU(q.weather_code[i]) +
+        "<b>" + br(q.temperature_2m_max[i], 0) + "° / " + br(q.temperature_2m_min[i], 0) + "°</b>" +
+        br(q.precipitation_sum[i]) + " mm · " + br(q.precipitation_probability_max[i], 0) + "% de chuva";
+      caixa.appendChild(c);
+    });
+    onde.textContent = nome;
+    guardar(texto);
+  } catch (e) {
+    onde.textContent = "Não consegui buscar a previsão. Confira a internet.";
+  }
+}
+document.getElementById("local").onsubmit = ev => { ev.preventDefault(); const v = document.getElementById("cidade").value; if (v.trim()) prever(v); };
+if (lembrado()) { document.getElementById("cidade").value = lembrado(); prever(lembrado()); }
+</script></html>
