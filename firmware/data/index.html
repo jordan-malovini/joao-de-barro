@@ -347,6 +347,8 @@ dialog .acoes-dialogo .btn{flex:1}
             <div class="status-lista">
               <div><span class="suave">Leituras guardadas na placa</span><span id="ocupado2">–</span></div>
               <div><span class="suave">Último envio ao Drive</span><span id="nuvemStatus">–</span></div>
+              <div><span class="suave">Última tentativa</span><span id="nuvemTentativa">–</span></div>
+              <div><span class="suave">Leituras sem data certa</span><span id="nuvemSemHora">–</span></div>
             </div>
             <p class="ajuda">A placa guarda as leituras numa memória circular: quando enche, a nova ocupa o lugar da mais antiga, então ela nunca lota. O envio ao Drive guarda tudo na nuvem antes de a leitura antiga sair.</p>
             <label class="interruptor"><span><b>Enviar ao Google Drive</b></span><input type="checkbox" id="cNuvem"></label>
@@ -525,6 +527,9 @@ function mostrarEstado(e) {
   $("nuvemValor").innerHTML = !n.ligada ? "Desligada" : n.erro ? "Falhou" : n.ultimo ? ultimo.replace(/^há /, "") + " <span>atrás</span>" : "Aguardando";
   $("nuvemDetalhe").textContent = !n.ligada ? "envio ao Google Drive" : n.erro ? n.erro : num(n.pendentes || 0) + " leituras a enviar";
   $("nuvemStatus").textContent = !n.ligada ? "desligado" : (n.ultimo ? ultimo : "nunca") + (n.erro ? " · " + n.erro : "") + " · " + num(n.pendentes || 0) + " a enviar";
+  $("nuvemTentativa").textContent = (n.resultado_em && e.hora_valida ? ha(e.agora - n.resultado_em) + ": " : "") + (n.resultado || "–");
+  $("nuvemSemHora").textContent = num(n.sem_hora || 0);
+  if (n.ligada && !n.erro && n.resultado_em) $("nuvemDetalhe").textContent = n.resultado;
   const l = e.leitura;
   if (!l) {
     $("selo").textContent = "Sem leitura";

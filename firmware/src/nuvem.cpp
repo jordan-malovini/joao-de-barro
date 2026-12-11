@@ -32,6 +32,15 @@ static constexpr uint16_t ESPERA_DRIVE_MS = 45000;  // o Apps Script pode demora
 // Sobrevive ao deep sleep: não tenta de novo a cada acordada se falhou.
 RTC_DATA_ATTR static uint32_t ultimaTentativa = 0;
 static char ultimoErro[96] = "";
+// O que aconteceu na última tentativa, dê certo ou não, para a página mostrar.
+static char ultimoResultado[112] = "nenhuma tentativa desde que ligou";
+static uint32_t ultimoResultadoEm = 0;
+
+static void anotar(const char* texto) {
+  strlcpy(ultimoResultado, texto, sizeof(ultimoResultado));
+  ultimoResultadoEm = static_cast<uint32_t>(time(nullptr));
+  Serial.printf("[nuvem] %s\n", texto);
+}
 
 static uint32_t lerU32(const char* chave) {
   Preferences p;
@@ -54,12 +63,25 @@ static void gravarU32(const char* chave, uint32_t v) {
 uint32_t nuvemEnviadoAte() { return lerU32("nuvemAte"); }
 uint32_t nuvemUltimoEnvio() { return lerU32("nuvemOk"); }
 const char* nuvemErro() { return ultimoErro; }
+const char* nuvemResultado() { return ultimoResultado; }
+uint32_t nuvemResultadoEm() { return ultimoResultadoEm; }
 
 bool nuvemNaHora() {
   if (!extras.nuvem || strncmp(extras.nuvem_url, "https://", 8) != 0 || !horaValida()) return false;
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));
   return ultimaTentativa == 0 || agora < ultimaTentativa ||
          agora - ultimaTentativa >= extras.nuvem_min * 60u;
+}
+
+uint32_t nuvemSemHora() {
+  Historico* h = abrirHistorico();
+  if (!h) return 0;
+  uint32_t n = 0;
+  Registro r;
+  for (uint32_t i = 0; i < h->quantidade(); i++) {
+    if (h->ler(i, r) && r.tempo < HORA_MINIMA_VALIDA) n++;
+  }
+  return n;
 }
 
 uint32_t nuvemPendentes() {
@@ -151,19 +173,23 @@ bool nuvemEnviar() {
   ultimaTentativa = static_cast<uint32_t>(time(nullptr));
   if (!extras.nuvem || !extras.nuvem_url[0]) {
     snprintf(ultimoErro, sizeof(ultimoErro), "envio ao Drive desligado");
+    anotar(ultimoErro);
     return false;
   }
   if (WiFi.status() != WL_CONNECTED) {
     snprintf(ultimoErro, sizeof(ultimoErro), "sem Wi-Fi da casa");
+    anotar(ultimoErro);
     return false;
   }
   descarregarPendentes();
   Historico* h = abrirHistorico();
   if (!h) {
     snprintf(ultimoErro, sizeof(ultimoErro), "historico indisponivel");
+    anotar(ultimoErro);
     return false;
   }
   uint32_t ate = nuvemEnviadoAte();
+  uint32_t enviadas = 0;
   for (uint32_t envio = 0; envio < ENVIOS_POR_VEZ; envio++) {
     // Uma linha por leitura, na hora local: "2026-12-11;14:30;63.5;1520;3980"
     String corpo;
@@ -184,15 +210,28 @@ bool nuvemEnviar() {
     }
     if (n == 0) break;
     if (!transmitir(corpo)) {
-      Serial.printf("[nuvem] falhou: %s\n", ultimoErro);
+      char t[112];
+      snprintf(t, sizeof(t), "falhou: %s", ultimoErro);
+      anotar(t);
       return false;
     }
     ate = maior;
     gravarU32("nuvemAte", ate);
     gravarU32("nuvemOk", static_cast<uint32_t>(time(nullptr)));
-    Serial.printf("[nuvem] %u leituras enviadas\n", n);
+    enviadas += n;
   }
   ultimoErro[0] = 0;
+  char t[112];
+  if (enviadas > 0) {
+    snprintf(t, sizeof(t), "%u leituras enviadas", static_cast<unsigned>(enviadas));
+  } else {
+    const uint32_t semHora = nuvemSemHora();
+    if (semHora > 0)
+      snprintf(t, sizeof(t), "nada a enviar: %u leituras sem data certa", static_cast<unsigned>(semHora));
+    else
+      snprintf(t, sizeof(t), "nada a enviar: todas as leituras ja foram");
+  }
+  anotar(t);
   return true;
 }
 

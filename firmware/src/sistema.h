@@ -93,6 +93,9 @@ uint32_t nuvemEnviadoAte();  // tempo da última leitura que o script confirmou
 uint32_t nuvemUltimoEnvio(); // quando foi o último envio confirmado
 const char* nuvemErro();     // "" se o último deu certo
 uint32_t nuvemPendentes();   // leituras com hora que ainda não foram
+uint32_t nuvemSemHora();     // leituras guardadas sem data certa (não vão)
+const char* nuvemResultado();  // o que houve na última tentativa
+uint32_t nuvemResultadoEm();   // quando foi a última tentativa
 
 // rede.cpp
 bool conectarSoCasa(uint32_t espera_ms);  // envio no campo, sem rede própria
