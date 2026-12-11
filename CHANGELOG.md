@@ -11,6 +11,11 @@
 - Sensor padrão passa a ser o resistivo com sonda anticorrosiva: sonda energizada só ~80 ms por leitura e calibração padrão própria. O capacitivo continua com `-DJDB_SENSOR_CAPACITIVO`.
 - RTC DS3231: a hora é conferida a cada acordada e gravada quando o celular acerta o relógio. O módulo só recebe energia durante a leitura.
 
+### Alterado (barra lateral no computador)
+- Barra lateral fica parada ao rolar a página, como no Sabiá.
+- Logo e nome no mesmo tamanho do Sabiá, com o nome em duas linhas ("JOÃO DE" / "BARRO").
+- Letra de Painel, Histórico e Ajustes um pouco maior.
+
 ### Alterado (página no celular)
 - Página no padrão do Sabiá: mesma logo, guias embaixo (Painel, Histórico, Ajustes) e ajustes em grupos que abrem e fecham, com barra "Salvar".
 - Estado do solo num cartão comum: só a palavra (ex.: "Encharcado") com cor no selo e na barra.
