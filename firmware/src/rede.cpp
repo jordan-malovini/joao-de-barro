@@ -212,6 +212,9 @@ static void tratarEstado() {
   nv["ultimo"] = nuvemUltimoEnvio();
   nv["erro"] = nuvemErro();
   nv["pendentes"] = nuvemPendentes();
+  nv["sem_hora"] = nuvemSemHora();
+  nv["resultado"] = nuvemResultado();
+  nv["resultado_em"] = nuvemResultadoEm();
   if (Historico* h = abrirHistorico()) {
     doc["registros"] = h->quantidade();
     doc["capacidade"] = h->capacidade();
