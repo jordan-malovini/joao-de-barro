@@ -256,6 +256,16 @@ details.grupo>summary small{font-weight:400;color:var(--suave);font-size:12px;ma
       </details>
 
       <details class="grupo">
+        <summary><span>Rede<small>Wi-Fi da casa</small></span></summary>
+        <div class="campos">
+          <p class="ajuda">Com o Wi-Fi da casa, a página abre no computador por <b>joaodebarro.local</b> sem trocar de rede. A rede própria do João de Barro continua ligada junto, para o celular no campo. Deixe o nome vazio para não usar.</p>
+          <div class="status-lista"><div><span class="suave">Wi-Fi da casa</span><span id="casaStatus">–</span></div></div>
+          <div class="campo"><label for="cCasaNome">Nome da rede da casa</label><input type="text" id="cCasaNome" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="campo"><label for="cCasaSenha">Senha da rede da casa</label><input type="password" id="cCasaSenha" maxlength="64" placeholder="deixe vazio para manter a gravada" autocomplete="new-password"></div>
+        </div>
+      </details>
+
+      <details class="grupo">
         <summary><span>Segurança<small>senhas e sessão</small></span></summary>
         <div class="campos">
           <div class="campo"><label for="cSenhaAjustes">Nova senha dos ajustes</label><input type="password" id="cSenhaAjustes" placeholder="deixe vazio para não mudar" autocomplete="new-password"></div>
@@ -270,6 +280,7 @@ details.grupo>summary small{font-weight:400;color:var(--suave);font-size:12px;ma
           <div class="status-lista">
             <div><span class="suave">Firmware</span><span id="versao">–</span></div>
             <div><span class="suave">Leituras guardadas</span><span id="ocupado">–</span></div>
+            <div><span class="suave">Endereço na casa</span><span id="enderecoCasa">–</span></div>
           </div>
           <div class="campo">
             <span class="rotulo">Atualizar firmware</span>
@@ -372,6 +383,10 @@ function mostrarEstado(e) {
     const dias = Math.floor(e.capacidade * e.intervalo_min / 1440);
     $("ocupado").textContent = num(e.registros) + " de " + num(e.capacidade) + " (cabe ~" + dias + " dias)";
   }
+  const c = e.casa || {};
+  const textoCasa = !c.nome ? "não configurado" : c.conectada ? "conectado (" + c.ip + ")" : "\"" + c.nome + "\": sem conexão";
+  $("casaStatus").textContent = textoCasa;
+  $("enderecoCasa").textContent = c.conectada ? c.endereco.replace("http://", "") + " · " + c.ip : "–";
   $("local").textContent = [e.nome, e.cultura, "sensor a " + e.profundidade_cm + " cm"].filter(Boolean).join(" · ");
   $("desliga").innerHTML = e.bancada ? "Sempre <span>ligado</span>" : Math.max(1, Math.round(e.desliga_em_s / 60)) + " <span>min sem uso</span>";
   const l = e.leitura;
@@ -597,6 +612,7 @@ function preencherAjustes(c) {
   $("cCritico").value = c.critico; $("cAtencao").value = c.atencao; $("cEncharcado").value = c.encharcado;
   $("cIntervalo").value = c.intervalo_min; $("cTempoAp").value = c.tempo_ap_min;
   $("cSenhaAjustes").value = ""; $("cSenhaWifi").value = "";
+  $("cCasaNome").value = c.casa_nome || ""; $("cCasaSenha").value = "";
   desenharFaixas(c.janelas || []);
   marcarSujo(false);
 }
@@ -656,11 +672,15 @@ $("btnSalvar").onclick = async () => {
   };
   if ($("cSenhaAjustes").value) corpo.senha_ajustes = $("cSenhaAjustes").value;
   if ($("cSenhaWifi").value) corpo.senha_wifi = $("cSenhaWifi").value;
+  const casaNome = $("cCasaNome").value.trim(), casaSenha = $("cCasaSenha").value;
+  const mudouCasa = casaNome !== ((app.config && app.config.casa_nome) || "") || casaSenha !== "";
   try {
     const r = await api("/api/config", corpo);
     if (r.token) guardarSessao(r.token);  // senha nova: este celular continua lembrado
+    if (mudouCasa) await api("/api/rede", {casa_nome: casaNome, casa_senha: casaSenha});
     marcarSujo(false);
-    toast("Ajustes salvos." + (corpo.senha_wifi ? " A senha nova do Wi-Fi vale na próxima vez que ele ligar." : ""));
+    toast("Ajustes salvos." + (corpo.senha_wifi ? " A senha nova do Wi-Fi vale na próxima vez que ele ligar." : "") +
+      (mudouCasa && casaNome ? " Entrando no Wi-Fi da casa; confira em alguns segundos." : ""));
     preencherAjustes(await api("/api/config"));
     atualizar();
   } catch (e) { toast(e.message); }

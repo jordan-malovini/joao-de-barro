@@ -19,5 +19,8 @@
 - Wi-Fi por faixa de horário ("das 7h às 9h") no lugar de "início + duração"; a rede não desliga no meio da faixa.
 - Campos não estouram mais a largura da tela.
 
+### Adicionado (rede)
+- Wi-Fi da casa (Ajustes > Rede): o ESP entra na rede da casa junto com a rede própria e responde em `joaodebarro.local`. Nome e senha ficam na NVS, fora da Config.
+
 ### Adicionado (testes)
 - Conversão de data para segundos e de volta (`Data.h`), com testes.

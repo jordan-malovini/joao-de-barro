@@ -50,6 +50,8 @@ Sem instalar nada: a cada mudança na `main`, o GitHub compila e publica o arqui
 
 ## Gravar pelo Wi-Fi
 
+**Wi-Fi da casa (opcional):** em Ajustes > Rede, coloque o nome e a senha do Wi-Fi da casa. Enquanto a rede do João de Barro está ligada, ele também entra no Wi-Fi da casa, e a página abre no computador por `http://joaodebarro.local` (ou pelo IP que aparece em Ajustes > Sistema), sem trocar de rede. A rede própria continua ligada junto. Na bancada (modo bancada) fica conectado o tempo todo; no campo, só quando o Wi-Fi liga (ímã, botão ou faixa de horário).
+
 Depois da primeira gravação pelo cabo, as próximas podem ser pelo Wi-Fi: conecte o celular ou o computador na rede do João de Barro, entre em **Ajustes** com a senha, escolha o `joao-de-barro-esp32c6-app.bin` em **Atualizar firmware** e toque em **Enviar firmware**. A placa confere o arquivo e reinicia na versão nova; se algo der errado no meio, a versão anterior continua.
 
 ## Modo bancada (agora ligado)

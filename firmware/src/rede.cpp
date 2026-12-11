@@ -3,6 +3,12 @@
 // O ESP cria a rede "JoaoDeBarro-<nome>" e responde a qualquer endereço com a
 // página (portal cativo): o celular abre a página sozinho ao conectar.
 //
+// Wi-Fi da casa (opcional, em Ajustes > Rede): enquanto a rede está ligada, o
+// ESP também entra no Wi-Fi da casa, como o Sabiá. A página abre no computador
+// por http://joaodebarro.local (ou pelo IP), sem trocar de rede. A rede
+// própria continua ligada junto, de reserva (é ela que o celular usa no campo).
+// Se o Wi-Fi da casa não responder, tenta de novo a cada minuto.
+//
 // A rede desliga quando:
 //  - passou o tempo pedido (ímã/botão: config.tempo_ap_min; janela: até o
 //    fim dela) e não há celular conectado; cada pedido da página renova o
@@ -26,11 +32,14 @@
 //   POST /api/calibrar         (token) {"ponto": "seco"|"molhado"}
 //   POST /api/limpar           (token) apaga o histórico
 //   POST /api/atualizar        (token) novo firmware (app .bin, multipart); reinicia
+//   POST /api/rede             (token) {"casa_nome": "...", "casa_senha": "..."}
+//                              nome vazio = não usa o Wi-Fi da casa
 // O token vai no cabeçalho X-Token.
 
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <DNSServer.h>
+#include <ESPmDNS.h>
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -53,6 +62,50 @@ static uint32_t ultimoPedidoMs = 0;
 static char token[17] = "";  // sessão dos ajustes, gravada na NVS
 
 static const char* const TIPO_JSON = "application/json";
+static const char* const NOME_NA_REDE = "joaodebarro";  // http://joaodebarro.local
+
+// Wi-Fi da casa: guardado na NVS fora da Config (mudar a Config apagaria os
+// ajustes gravados nas placas que já estão em uso).
+static char casaNome[33] = "";
+static char casaSenha[65] = "";
+static bool casaConectada = false;
+static uint32_t ultimaTentativaMs = 0;
+static bool reconfigurar = false;
+
+static void carregarCasa() {
+  Preferences p;
+  if (p.begin("jdb", true)) {
+    if (p.isKey("casaNome")) p.getString("casaNome", casaNome, sizeof(casaNome));
+    if (p.isKey("casaSenha")) p.getString("casaSenha", casaSenha, sizeof(casaSenha));
+    p.end();
+  }
+}
+
+static bool salvarCasa() {
+  Preferences p;
+  if (!p.begin("jdb", false)) return false;
+  const bool ok = p.putString("casaNome", casaNome) == strlen(casaNome) &&
+                  p.putString("casaSenha", casaSenha) == strlen(casaSenha);
+  p.end();
+  return ok;
+}
+
+static void conectarCasa() {
+  casaConectada = false;
+  ultimaTentativaMs = millis();
+  if (!casaNome[0]) return;
+  WiFi.begin(casaNome, casaSenha);
+  Serial.printf("[rede] entrando no Wi-Fi da casa \"%s\"\n", casaNome);
+}
+
+static void preencherCasa(JsonObject o) {
+  o["nome"] = casaNome;
+  o["conectada"] = casaConectada;
+  if (casaConectada) {
+    o["ip"] = WiFi.localIP().toString();
+    o["endereco"] = String("http://") + NOME_NA_REDE + ".local";
+  }
+}
 
 static void renovar() {
   ultimoPedidoMs = millis();
@@ -115,7 +168,9 @@ static void tratarPagina() {
 
 // Portal cativo: Android, iPhone e Windows testam estes endereços.
 static void redirecionar() {
-  servidor.sendHeader("Location", "http://192.168.4.1/", true);
+  // Quem está na rede própria vai para 192.168.4.1; no Wi-Fi da casa, para "/".
+  const bool pelaCasa = casaConectada && servidor.client().localIP() == WiFi.localIP();
+  servidor.sendHeader("Location", pelaCasa ? "/" : "http://192.168.4.1/", true);
   servidor.send(302, "text/plain", "");
 }
 
@@ -146,6 +201,7 @@ static void tratarEstado() {
   lim["critico"] = config.lim.critico;
   Leitura l;
   if (ultimaLeitura(l)) preencherLeitura(doc["leitura"].to<JsonObject>(), l);
+  preencherCasa(doc["casa"].to<JsonObject>());
   if (Historico* h = abrirHistorico()) {
     doc["registros"] = h->quantidade();
     doc["capacidade"] = h->capacidade();
@@ -278,6 +334,7 @@ static void tratarConfigGet() {
   doc["critico"] = config.lim.critico;
   doc["intervalo_min"] = config.intervalo_min;
   doc["tempo_ap_min"] = config.tempo_ap_min;
+  doc["casa_nome"] = casaNome;  // a senha da casa nunca sai da placa
   JsonArray js = doc["janelas"].to<JsonArray>();
   for (const Janela& j : config.janelas) {
     JsonObject o = js.add<JsonObject>();
@@ -342,6 +399,28 @@ static void tratarConfigPost() {
     novaSessao();  // os outros celulares precisam da senha nova
     resp["token"] = token;
   }
+  responderJson(200, resp);
+}
+
+static void tratarRede() {
+  renovar();
+  if (!autorizado()) return;
+  JsonDocument doc;
+  if (!lerCorpo(doc)) return;
+  const char* nome = doc["casa_nome"] | "";
+  if (strlen(nome) >= sizeof(casaNome)) return erro(400, "nome da rede muito longo");
+  const bool mesmoNome = strcmp(nome, casaNome) == 0;
+  strlcpy(casaNome, nome, sizeof(casaNome));
+  // senha vazia com o mesmo nome = manter a senha gravada
+  if (doc["casa_senha"].is<const char*>() && (strlen(doc["casa_senha"]) > 0 || !mesmoNome)) {
+    if (strlen(doc["casa_senha"]) >= sizeof(casaSenha)) return erro(400, "senha muito longa");
+    strlcpy(casaSenha, doc["casa_senha"], sizeof(casaSenha));
+  }
+  if (!casaNome[0]) casaSenha[0] = 0;
+  if (!salvarCasa()) return erro(500, "nao gravou");
+  reconfigurar = true;  // troca depois de responder
+  JsonDocument resp;
+  resp["ok"] = true;
   responderJson(200, resp);
 }
 
@@ -441,8 +520,17 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
   char ssid[40];
   snprintf(ssid, sizeof(ssid), "JoaoDeBarro-%s", config.nome);
   for (char* c = ssid; *c; c++) if (*c == ' ') *c = '-';
-  WiFi.mode(WIFI_AP);
+  static bool casaLida = false;
+  if (!casaLida) {
+    casaLida = true;
+    carregarCasa();
+  }
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(false);  // as tentativas são feitas em atenderRede
+  WiFi.setHostname(NOME_NA_REDE);
+  WiFi.mode(casaNome[0] ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(ssid, config.senha_wifi);
+  conectarCasa();
   dns.setErrorReplyCode(DNSReplyCode::NoError);
   dns.start(53, "*", WiFi.softAPIP());
 
@@ -462,6 +550,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     servidor.on("/api/config", HTTP_GET, tratarConfigGet);
     servidor.on("/api/config", HTTP_POST, tratarConfigPost);
     servidor.on("/api/calibrar", HTTP_POST, tratarCalibrar);
+    servidor.on("/api/rede", HTTP_POST, tratarRede);
     servidor.on("/api/limpar", HTTP_POST, tratarLimpar);
     servidor.on("/api/atualizar", HTTP_POST, tratarAtualizar, receberFirmware);
     servidor.onNotFound(redirecionar);  // portal cativo
@@ -479,10 +568,41 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     Serial.printf("[rede] %s ligada por %u s (%s)\n", ssid, duracao_s, motivo);
 }
 
+static void cuidarDaCasa() {
+  if (reconfigurar) {
+    reconfigurar = false;
+    delay(300);  // deixa a resposta sair
+    MDNS.end();
+    WiFi.disconnect(false);
+    WiFi.mode(casaNome[0] ? WIFI_AP_STA : WIFI_AP);
+    conectarCasa();
+    return;
+  }
+  if (!casaNome[0]) return;
+  const bool agora = WiFi.status() == WL_CONNECTED;
+  if (agora && !casaConectada) {
+    MDNS.end();
+    if (MDNS.begin(NOME_NA_REDE)) MDNS.addService("http", "tcp", 80);
+    Serial.printf("[rede] Wi-Fi da casa conectado: http://%s ou http://%s.local\n",
+                  WiFi.localIP().toString().c_str(), NOME_NA_REDE);
+  }
+  if (!agora && casaConectada) {
+    MDNS.end();
+    ultimaTentativaMs = millis();
+  }
+  casaConectada = agora;
+  // Procurar a rede atrapalha quem está na rede própria: tenta só a cada minuto.
+  if (!agora && millis() - ultimaTentativaMs > 60000u) {
+    ultimaTentativaMs = millis();
+    WiFi.reconnect();
+  }
+}
+
 void atenderRede() {
   if (!ativa) return;
   dns.processNextRequest();
   servidor.handleClient();
+  cuidarDaCasa();
   if (MODO_BANCADA) return;  // na bancada a rede fica sempre ligada
   const uint32_t agora = millis();
   const bool tempoAcabou = static_cast<int32_t>(agora - fimMs) >= 0;
@@ -500,6 +620,9 @@ void desligarRede() {
   ativa = false;
   servidor.stop();
   dns.stop();
+  MDNS.end();
+  casaConectada = false;
+  WiFi.disconnect(true);
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   if (PINO_LED >= 0) digitalWrite(PINO_LED, LED_LIGA_EM_BAIXO ? HIGH : LOW);
