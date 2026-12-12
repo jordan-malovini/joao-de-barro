@@ -112,7 +112,10 @@ static String codificar(const char* texto) {
 
 static bool transmitir(const String& corpo) {
   String destino = String(extras.nuvem_url) + (strchr(extras.nuvem_url, '?') ? "&" : "?") +
-                   "ponto=" + codificar(config.nome);
+                   "ponto=" + codificar(config.nome) +
+                   // limites da página, para o painel pintar as mesmas faixas de cor
+                   "&enc=" + String(config.lim.encharcado, 0) + "&ate=" + String(config.lim.atencao, 0) +
+                   "&cri=" + String(config.lim.critico, 0);
   String confirmacao, resposta;
   int codigo;
   {

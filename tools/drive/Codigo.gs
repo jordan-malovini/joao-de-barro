@@ -32,6 +32,7 @@ function doPost(e) {
       (porMes[mes] = porMes[mes] || []).push(["'" + ponto, c[0], c[1], Number(c[2]), Number(c[3]), Number(c[4])]);
     });
     let gravadas = 0;
+    guardarLimites(ponto, e.parameter || {});
     Object.keys(porMes).forEach(function (mes) {
       const aba = abaDoMes(mes);
       const ja = {};
@@ -63,6 +64,22 @@ function doGet() {
   const mes = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
   const aba = abaDoMes(mes);
   return responder({ ok: true, servico: "JOAO DE BARRO", pasta: PASTA, planilha: aba.getParent().getName(), leituras: Math.max(0, aba.getLastRow() - 1) });
+}
+
+// Os limites de cor da página da placa (encharcado, atenção, crítico) ficam
+// numa aba "limites" da planilha do mês, uma linha por ponto, para o painel
+// pintar as mesmas faixas de cor no gráfico.
+function guardarLimites(ponto, p) {
+  const v = [Number(p.enc), Number(p.ate), Number(p.cri)];
+  if (v.some(function (x) { return !isFinite(x) || x < 0 || x > 100; })) return;
+  const mes = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
+  const planilha = abaDoMes(mes).getParent();
+  const aba = planilha.getSheetByName("limites") || planilha.insertSheet("limites");
+  if (aba.getLastRow() === 0) aba.appendRow(["ponto", "encharcado", "atencao", "critico"]);
+  const nomes = aba.getRange(1, 1, aba.getLastRow(), 1).getDisplayValues().map(function (r) { return r[0]; });
+  const i = nomes.indexOf(ponto);
+  const linha = i >= 0 ? i + 1 : aba.getLastRow() + 1;
+  aba.getRange(linha, 1, 1, 4).setValues([["'" + ponto].concat(v)]);
 }
 
 function responder(objeto) {

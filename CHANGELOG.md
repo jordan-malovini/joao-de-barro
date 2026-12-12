@@ -12,6 +12,7 @@
 - RTC DS3231: a hora é conferida a cada acordada e gravada quando o celular acerta o relógio. O módulo só recebe energia durante a leitura.
 
 ### Alterado (painel na nuvem)
+- Painel do Drive com as faixas de cor da umidade (encharcado, ideal, atenção, crítico) no fundo do gráfico, usando os limites da placa, que ela manda junto com as leituras (aba "limites" da planilha).
 - Ajustes → Registro e nuvem mostra a última tentativa de envio (enviadas, nada a enviar ou o motivo da falha) e quantas leituras estão sem data certa.
 - Abrir o endereço do script que recebe já cria a pasta `JOAO DE BARRO` e a planilha do mês no Drive.
 - O painel explica o que conferir quando ainda não há dados, e recusa envio da placa com um aviso claro se o endereço colado for o dele.
