@@ -119,6 +119,14 @@ function grafico(titulo, unidade, tempos, series, op) {
   }
   // Na Semana, um rótulo no começo de cada dia.
   if (op.hora && !op.todos) tempos.forEach((q, i) => { if (i === 0 || Math.floor(q / DIA) !== Math.floor(tempos[i-1] / DIA)) el("text", {x: Math.max(E + 14, x(i)), y: A - 8, "text-anchor": "middle"}, svg).textContent = curto(q); });
+  // Limites como na Raks: uma linha da cor da faixa e o nome dela no canto.
+  if (op.faixas) {
+    const [enc, ate, cri] = op.faixas;
+    [[enc, "--agua", "Encharcado", true], [enc, "--destaque", "Ideal"], [ate, "--calor", "Atenção"], [cri, "--erro", "Crítico"]].forEach(([u, cor, nome, acima]) => {
+      if (!acima) el("line", {x1: E, x2: L - Dr, y1: y(u), y2: y(u), stroke: "var(" + cor + ")", "stroke-width": 2}, svg);
+      el("text", {x: L - Dr - 8, y: y(u) + (acima ? -6 : 15), "text-anchor": "end", style: "fill:var(" + cor + ");font-weight:600;font-size:12px"}, svg).textContent = nome;
+    });
+  }
   for (const serie of series) {
     const cor = "var(" + serie.cor + ")";
     if (op.barras) {

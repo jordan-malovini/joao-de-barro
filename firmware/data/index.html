@@ -640,6 +640,15 @@ async function desenharGrafico() {
   }
   if (per.agora > per.t0 && per.agora < per.t1)
     s += `<line x1="${X(per.agora)}" x2="${X(per.agora)}" y1="${T}" y2="${H - B}" stroke="#8A948E" stroke-width="1"/>`;
+  // Limites como na Raks: uma linha da cor da faixa e o nome dela no canto.
+  const limite = (u, cor, nome, acima) => {
+    s += `<line x1="${E}" x2="${W - D}" y1="${Y(u)}" y2="${Y(u)}" stroke="${cor}" stroke-width="1.6"/>`;
+    s += `<text x="${W - D - 6}" y="${Y(u) + (acima ? -5 : 13)}" text-anchor="end" font-size="11" font-weight="600" fill="${cor}">${nome}</text>`;
+  };
+  limite(L.encharcado, "#2B6CA3", "Encharcado", true);
+  limite(L.encharcado, "#2F6B4F", "Ideal");
+  limite(L.atencao, "#B7791F", "Atenção");
+  limite(L.critico, "#B42318", "Crítico");
 
   if (serie.length) {
     let d = "", anterior = null;
