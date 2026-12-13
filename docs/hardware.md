@@ -44,7 +44,7 @@ Cavar perto de um cacaueiro para ver onde estão as raízes finas. Colocar o sen
 
 Evitados na C6: 8, 9 e 15 (boot), 12 e 13 (USB), 16 e 17 (serial), 24 a 30 (flash).
 
-Os pinos do rádio são o padrão do firmware e dá para trocar em **Ajustes › Rádio LoRa**. Na **C3 SuperMini** não sobram 7 pinos: ela fica sem rádio.
+Os pinos do rádio são o padrão do firmware e dá para trocar em **Ajustes › Rádio LoRa**. Confira no conector da sua DevKitC se o 14, o 22 e o 23 aparecem (muda de uma versão da placa para outra); se faltar algum, use um dos livres e ajuste a página. Na **C3 SuperMini** não sobram 7 pinos: ela fica sem rádio.
 
 ### Rádio LoRa (quando entrar)
 
