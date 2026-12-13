@@ -450,7 +450,32 @@ function guardarSessao(t) {
   $("chipSessao").textContent = token ? "Sair" : "Entrar";
 }
 
+// Arquivo aberto direto do computador (ou dentro da demonstração do Ninho): dados de exemplo, nada é gravado.
+const DEMO = location.protocol === "file:";
+const demoAjustes = {nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
+  critico: 30, intervalo_min: 30, tempo_ap_min: 10, fuso_min: -180, casa_nome: "Casa", ap_nome: "JoaoDeBarro-Cafe", ap_sempre: false,
+  ntp: true, nuvem: true, nuvem_url: "https://script.google.com/macros/s/exemplo/exec", nuvem_min: 360,
+  janelas: [{inicio_min: 420, duracao_min: 30}, {inicio_min: 1080, duracao_min: 30}]};
+function demoApi(caminho, corpo) {
+  const agora = Math.floor(Date.now() / 1000);
+  if (caminho.startsWith("/api/estado")) return {versao: "demonstração", agora, hora_valida: true, nome: demoAjustes.nome, cultura: "café",
+    profundidade_cm: demoAjustes.profundidade_cm, capacidade: 2880, registros: 1210, intervalo_min: demoAjustes.intervalo_min, bancada: false, desliga_em_s: 540,
+    casa: {nome: "Casa", conectada: true, ip: "192.168.0.41", endereco: "http://joaodebarro.local"}, ap_nome: demoAjustes.ap_nome,
+    nuvem: {ligada: true, ultimo: agora - 3600, pendentes: 0, resultado: "enviado", resultado_em: agora - 3600, sem_hora: 0},
+    leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}};
+  if (caminho.startsWith("/api/config") && corpo === undefined) return JSON.parse(JSON.stringify(demoAjustes));
+  if (caminho.startsWith("/api/config")) { Object.assign(demoAjustes, corpo); return {ok: true}; }
+  if (caminho.startsWith("/api/historico")) {
+    const p = new URLSearchParams(caminho.split("?")[1]), pontos = [];
+    for (let t = +p.get("desde"); t < Math.min(+p.get("ate"), agora); t += 1800) pontos.push([t, Math.round(580 + 90 * Math.sin(t / 43200))]);
+    return {pontos};
+  }
+  if (caminho.startsWith("/api/entrar")) return {ok: true, token: "demo"};
+  return {ok: true};
+}
+
 async function api(caminho, corpo) {
+  if (DEMO) return demoApi(caminho, corpo);
   const opcoes = corpo === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(corpo)};
   if (token) opcoes.headers = Object.assign(opcoes.headers || {}, {"X-Token": token});
   const r = await fetch(endereco(caminho), opcoes);

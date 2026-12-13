@@ -6,6 +6,8 @@
 - Página pronta para aparecer dentro do Ninho: endereços relativos ("./api/...", funcionam direto e pelo Ninho em
   `/m/<n>/`) e `?embutido` no endereço mostra só os Ajustes, sem menu. O Ninho usa isso em Ajustes de cada módulo,
   com a mesma tela daqui, em vez de um formulário próprio.
+- Modo demonstração: aberta direto do computador, a página mostra dados de exemplo (e a tela de Ajustes aparece
+  na demonstração do Ninho).
 
 ### Adicionado
 - Estrutura inicial e documentação do projeto.
