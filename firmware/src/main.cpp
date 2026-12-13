@@ -24,6 +24,7 @@
 #endif
 
 #include "pinos.h"
+#include "Acordar.h"
 #include "sistema.h"
 
 using namespace jdb;
@@ -33,12 +34,16 @@ static constexpr uint16_t BATERIA_SEM_WIFI_mV = 3200;
 
 // Próxima leitura, no relógio do sistema (continua contando no deep sleep).
 RTC_DATA_ATTR static uint32_t proximaLeitura = 0;
+// Leituras extras pedidas pelo Ninho, antes das regas (lib/Medicao/src/Acordar.h)
+RTC_DATA_ATTR static LeiturasExtras extras_;
 
 static Leitura medirSeForHora(bool forcar) {
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));
-  if (!forcar && agora < proximaLeitura) return Leitura{};
+  const bool extra = vencerExtras(extras_, agora);
+  if (!forcar && !extra && agora < proximaLeitura) return Leitura{};
   const Leitura l = medir();
   registrar(l);
+  radioMandarLeitura(l);  // LoRa, se houver: o Ninho recebe e pode responder (hora, leitura antes da rega)
   proximaLeitura = agora + config.intervalo_min * 60u;
   Serial.printf("[leitura] %u mV -> %.1f %% (%s), bateria %u mV\n", l.bruto_mV, l.umidade,
                 nomeEstado(l.estado), l.bateria_mV);
@@ -64,10 +69,12 @@ static bool acordouPeloBotao(esp_sleep_wakeup_cause_t causa) {
 
 [[noreturn]] static void dormir() {
   desligarRede();
+  radioDormir();
   descarregarPendentes();  // não perde leituras se a bateria acabar no sono
 
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));
-  uint32_t espera = proximaLeitura > agora ? proximaLeitura - agora : 1;
+  const uint32_t acordar = proximoAcordar(extras_, proximaLeitura);
+  uint32_t espera = acordar > agora ? acordar - agora : 1;
 
   if (horaValida() && lerBateria() >= BATERIA_SEM_JANELAS_mV) {
     const uint32_t ateJanela =
@@ -161,4 +168,10 @@ Leitura medirAgora() { return medirSeForHora(true); }
 void relogioAcertado(int64_t delta) {
   if (static_cast<int64_t>(proximaLeitura) + delta > 0) proximaLeitura += delta;
 }
+
+// O Ninho pede uma leitura num horário (pelo Wi-Fi em /api/acordar ou, com o LoRa, pelo rádio)
+void pedirLeituraAs(uint32_t quando) {
+  anotarExtra(extras_, quando, static_cast<uint32_t>(time(nullptr)));
+}
+uint32_t proximaLeituraExtra() { return extras_.em[0]; }
 }  // namespace jdb

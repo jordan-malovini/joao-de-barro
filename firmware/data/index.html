@@ -367,6 +367,27 @@ dialog .acoes-dialogo .btn{flex:1}
         </details>
 
         <details class="grupo">
+          <summary><span>Rádio LoRa<small>longo alcance, opcional</small></span></summary>
+          <div class="campos">
+            <p class="ajuda">Com o LoRa, cada leitura vai ao Ninho a quilômetros, sem Wi-Fi, e o Ninho responde com a hora certa e as leituras antes das regas. Ligue quando a placa tiver o rádio (SX1262) e informe os pinos. Vale depois de reiniciar.</p>
+            <label class="interruptor"><span><b>Usar o rádio LoRa</b><span class="ajuda">Desligado, nem procura o rádio.</span></span><input type="checkbox" data-lora="lora_ligado"></label>
+            <div class="duas">
+              <div class="campo"><label>SCK</label><input type="number" data-lora="lora_sck" min="-1" max="30" step="1"></div>
+              <div class="campo"><label>MISO</label><input type="number" data-lora="lora_miso" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label>MOSI</label><input type="number" data-lora="lora_mosi" min="-1" max="30" step="1"></div>
+              <div class="campo"><label>CS (NSS)</label><input type="number" data-lora="lora_cs" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label>DIO1</label><input type="number" data-lora="lora_dio1" min="-1" max="30" step="1"></div>
+              <div class="campo"><label>BUSY</label><input type="number" data-lora="lora_busy" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="campo"><label>RESET</label><input type="number" data-lora="lora_reset" min="-1" max="30" step="1"><p class="ajuda">-1 = não ligado.</p></div>
+          </div>
+        </details>
+
+        <details class="grupo">
           <summary><span>Segurança<small>senha e sessão</small></span></summary>
           <div class="campos">
             <p class="ajuda">Este aparelho fica lembrado depois de entrar. Toque em "Sair" para esquecê-lo. Trocar a senha esquece todos.</p>
@@ -632,7 +653,7 @@ async function desenharGrafico() {
   try { pontos = await pontosDo(per.t0, per.t1, per.agora); } catch (e) {}
   if (periodoAtual().t0 !== per.t0) return;  // a pessoa já mudou de período
 
-  const L = app.estado ? app.estado.limites : {encharcado: 85, atencao: 45, critico: 30};
+  const L = (app.estado && app.estado.limites) || {encharcado: 85, atencao: 45, critico: 30};
   const largo = Math.max(320, Math.round($("grafico").clientWidth || 520));
   const W = largo, H = largo >= 700 ? 300 : 210, E = 34, D = 8, T = 8, B = 24;
   const largura = W - E - D, altura = H - T - B;
@@ -834,6 +855,7 @@ function desenharFaixas(janelas) {
 function preencherAjustes(c, sujo) {
   if (!sujo) app.config = c;
   $("cNome").value = c.nome; $("cCultura").value = c.cultura; $("cProf").value = c.profundidade_cm;
+  document.querySelectorAll("[data-lora]").forEach(el => { const v = c[el.dataset.lora]; if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? -1 : v; });
   $("cSeco").value = c.seco_mV; $("cMolhado").value = c.molhado_mV;
   $("cCritico").value = c.critico; $("cAtencao").value = c.atencao; $("cEncharcado").value = c.encharcado;
   $("cIntervalo").value = c.intervalo_min; $("cTempoAp").value = c.tempo_ap_min;
@@ -906,7 +928,9 @@ function lerFormulario() {
     intervalo_min: n("cIntervalo"), tempo_ap_min: n("cTempoAp"), janelas,
     fuso_min: n("cFuso"), ntp: $("cNtp").checked,
     casa_nome: $("cCasaNome").value.trim(), ap_sempre: $("cApSempre").checked,
-    nuvem: $("cNuvem").checked, nuvem_url: $("cNuvemUrl").value.trim(), nuvem_min: Math.round(n("cNuvemHoras") * 60)
+    nuvem: $("cNuvem").checked, nuvem_url: $("cNuvemUrl").value.trim(), nuvem_min: Math.round(n("cNuvemHoras") * 60),
+    // rádio LoRa (pinos; vale ao reiniciar)
+    ...Object.fromEntries([...document.querySelectorAll("[data-lora]")].map(el => [el.dataset.lora, el.type === "checkbox" ? el.checked : Number(el.value)]))
   };
 }
 

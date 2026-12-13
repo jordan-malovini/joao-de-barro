@@ -53,6 +53,7 @@
 
 #include "pagina_gz.h"
 #include "pinos.h"
+#include "RadioLora.h"
 #include "sistema.h"
 
 namespace jdb {
@@ -195,6 +196,7 @@ static void tratarEstado() {
   doc["agora"] = static_cast<uint32_t>(time(nullptr));
   doc["hora_valida"] = horaValida();
   doc["intervalo_min"] = config.intervalo_min;
+  doc["proxima_extra"] = proximaLeituraExtra();  // leitura pedida pelo Ninho (0 = nenhuma)
   doc["bancada"] = MODO_BANCADA;
   doc["versao"] = __DATE__ " " __TIME__;
   doc["desliga_em_s"] = MODO_BANCADA ? 0u : (fimMs - millis()) / 1000u;
@@ -340,6 +342,7 @@ static void tratarConfigGet() {
   if (!autorizado()) return;
   JsonDocument doc;
   doc["nome"] = config.nome;
+  comum::loraLerConfig(doc.as<JsonObject>());  // pinos do rádio LoRa (gravados à parte, base comum)
   doc["cultura"] = config.cultura;
   doc["profundidade_cm"] = config.profundidade_cm;
   doc["seco_mV"] = config.cal.seco_mV;
@@ -377,6 +380,7 @@ static void tratarConfigPost() {
   if (!autorizado()) return;
   JsonDocument doc;
   if (!lerCorpo(doc)) return;
+  if (const char* e = comum::loraAplicarConfig(doc.as<JsonVariantConst>())) return erro(400, e);  // vale ao reiniciar
   Config nova = config;
   copiarTexto(nova.nome, sizeof(nova.nome), doc["nome"]);
   copiarTexto(nova.cultura, sizeof(nova.cultura), doc["cultura"]);
@@ -464,6 +468,19 @@ static void tratarNuvem() {
   pedidoNuvem = true;  // envia no loop, depois de responder
   JsonDocument resp;
   resp["ok"] = true;
+  responderJson(200, resp);
+}
+
+// POST /api/acordar {em: [segundos desde 1970, ...]}: o Ninho pede leituras antes das regas
+static void tratarAcordar() {
+  renovar();
+  if (!autorizado()) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, servidor.arg("plain"))) return erro(400, "JSON invalido");
+  for (JsonVariantConst v : doc["em"].as<JsonArrayConst>()) pedirLeituraAs(v.as<uint32_t>());
+  JsonDocument resp;
+  resp["ok"] = true;
+  resp["proxima_extra"] = proximaLeituraExtra();
   responderJson(200, resp);
 }
 
@@ -602,6 +619,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     servidor.on("/api/calibrar", HTTP_POST, tratarCalibrar);
     servidor.on("/api/nuvem", HTTP_POST, tratarNuvem);
     servidor.on("/api/reiniciar", HTTP_POST, tratarReiniciar);
+    servidor.on("/api/acordar", HTTP_POST, tratarAcordar);
     servidor.on("/api/limpar", HTTP_POST, tratarLimpar);
     servidor.on("/api/atualizar", HTTP_POST, tratarAtualizar, receberFirmware);
     servidor.onNotFound(redirecionar);  // portal cativo
