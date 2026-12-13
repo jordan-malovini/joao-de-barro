@@ -33,6 +33,22 @@ constexpr int8_t PINO_LED = -1;           // -1 = sem LED (no DevKitC o LED é R
 constexpr bool LED_LIGA_EM_BAIXO = false;
 #endif
 
+// Rádio LoRa SX1262 (OPCIONAL, docs/hardware.md). Padrão do firmware; dá para trocar em Ajustes > Rádio LoRa.
+// Só na C6: a C3 SuperMini não tem 7 pinos livres (fica sem rádio, -1).
+// C6: evitados 8, 9, 15 (boot), 12, 13 (USB), 16, 17 (serial UART0) e 24 a 30 (flash).
+#if defined(JDB_PLACA_C3)
+constexpr int8_t PINO_LORA_SCK = -1, PINO_LORA_MOSI = -1, PINO_LORA_MISO = -1, PINO_LORA_CS = -1;
+constexpr int8_t PINO_LORA_DIO1 = -1, PINO_LORA_BUSY = -1, PINO_LORA_RESET = -1;
+#else
+constexpr int8_t PINO_LORA_SCK = 21;
+constexpr int8_t PINO_LORA_MOSI = 18;
+constexpr int8_t PINO_LORA_MISO = 22;
+constexpr int8_t PINO_LORA_CS = 23;
+constexpr int8_t PINO_LORA_DIO1 = 5;   // LP GPIO: no futuro, o rádio pode acordar a placa
+constexpr int8_t PINO_LORA_BUSY = 4;
+constexpr int8_t PINO_LORA_RESET = 14;
+#endif
+
 // Divisor da bateria: 1 MΩ em cima e 1 MΩ embaixo, com 100 nF no pino.
 constexpr float DIVISOR_BATERIA = 2.0f;
 

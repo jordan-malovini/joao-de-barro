@@ -369,7 +369,7 @@ dialog .acoes-dialogo .btn{flex:1}
         <details class="grupo">
           <summary><span>Rádio LoRa<small>longo alcance, opcional</small></span></summary>
           <div class="campos">
-            <p class="ajuda">Com o LoRa, cada leitura vai ao Ninho a quilômetros, sem Wi-Fi, e o Ninho responde com a hora certa e as leituras antes das regas. Ligue quando a placa tiver o rádio (SX1262) e informe os pinos. Vale depois de reiniciar.</p>
+            <p class="ajuda">Com o LoRa, cada leitura vai ao Ninho a quilômetros, sem Wi-Fi, e o Ninho responde com a hora certa e as leituras antes das regas. Ligue quando a placa tiver o rádio (SX1262). Os pinos sugeridos estão em docs/hardware.md. Vale depois de reiniciar.</p>
             <label class="interruptor"><span><b>Usar o rádio LoRa</b><span class="ajuda">Desligado, nem procura o rádio.</span></span><input type="checkbox" data-lora="lora_ligado"></label>
             <div class="duas">
               <div class="campo"><label>SCK</label><input type="number" data-lora="lora_sck" min="-1" max="30" step="1"></div>
@@ -473,7 +473,7 @@ function guardarSessao(t) {
 
 // Arquivo aberto direto do computador (ou dentro da demonstração do Ninho): dados de exemplo, nada é gravado.
 const DEMO = location.protocol === "file:";
-const demoAjustes = {nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
+const demoAjustes = {lora_ligado: false, lora_sck: 21, lora_mosi: 18, lora_miso: 22, lora_cs: 23, lora_dio1: 5, lora_busy: 4, lora_reset: 14, nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
   critico: 30, intervalo_min: 30, tempo_ap_min: 10, fuso_min: -180, casa_nome: "Casa", ap_nome: "JoaoDeBarro-Cafe", ap_sempre: false,
   ntp: true, nuvem: true, nuvem_url: "https://script.google.com/macros/s/exemplo/exec", nuvem_min: 360,
   janelas: [{inicio_min: 420, duracao_min: 30}, {inicio_min: 1080, duracao_min: 30}]};

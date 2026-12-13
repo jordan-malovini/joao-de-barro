@@ -27,3 +27,38 @@ Cavar perto de um cacaueiro para ver onde estão as raízes finas. Colocar o sen
 ## Alcance desejado
 
 200 a 500 m entre nós no início; 1 km no futuro. Depende de antena, altura e vegetação: testar no cacau.
+
+## Mapa de pinos (ESP32-C6 DevKitC)
+
+| GPIO | Ligado em | Observação |
+| --- | --- | --- |
+| 2 | Saída AO do sensor de solo | ADC1 |
+| 3 | Meio do divisor da bateria (1 MΩ + 1 MΩ) | ADC1 |
+| 19 | VCC do sensor | Liga só na leitura |
+| 1 | Reed switch e botão, ao GND | LP GPIO: acorda a placa |
+| 6, 7 | SDA e SCL do RTC DS3231 | |
+| 20 | VCC do RTC | Liga só para ler e gravar a hora |
+| 21, 18, 22, 23 | LoRa: SCK, MOSI, MISO, CS | Opcional |
+| 5, 4, 14 | LoRa: DIO1, BUSY, RESET | O 5 é LP GPIO: no futuro, o rádio pode acordar a placa |
+| 0, 10, 11 | Livres | |
+
+Evitados na C6: 8, 9 e 15 (boot), 12 e 13 (USB), 16 e 17 (serial), 24 a 30 (flash).
+
+Os pinos do rádio são o padrão do firmware e dá para trocar em **Ajustes › Rádio LoRa**. Na **C3 SuperMini** não sobram 7 pinos: ela fica sem rádio.
+
+### Rádio LoRa (quando entrar)
+
+| Módulo LoRa | ESP32-C6 |
+| --- | --- |
+| VCC | 3V3 |
+| GND | GND |
+| SCK | GPIO 21 |
+| MOSI | GPIO 18 |
+| MISO | GPIO 22 |
+| NSS (CS) | GPIO 23 |
+| DIO1 | GPIO 5 |
+| BUSY | GPIO 4 |
+| NRST | GPIO 14 |
+| Antena | **sempre ligada** antes de transmitir |
+
+Consumo: o rádio dorme junto com a placa (cerca de 1 µA). A cada leitura ele transmite por uns 0,2 s e escuta 1,5 s a resposta do Ninho: na bateria, isso pesa bem menos que o Wi-Fi.

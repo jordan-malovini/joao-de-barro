@@ -15,6 +15,7 @@
 
 #include "Mensagem.h"
 #include "RadioLora.h"
+#include "pinos.h"
 #include "sistema.h"
 
 namespace jdb {
@@ -47,8 +48,15 @@ void aoReceber(const uint8_t* m, size_t n) {
 bool iniciar() {
   if (iniciado) return comum::loraLigado();
   iniciado = true;
-  comum::PinosLora p;  // a placa do João-de-Barro ainda não tem os pinos do rádio: defina em Ajustes
+  comum::PinosLora p;  // pinos de include/pinos.h (docs/hardware.md); desligado até a placa ter o rádio
   p.ligado = false;
+  p.sck = PINO_LORA_SCK;
+  p.mosi = PINO_LORA_MOSI;
+  p.miso = PINO_LORA_MISO;
+  p.cs = PINO_LORA_CS;
+  p.dio1 = PINO_LORA_DIO1;
+  p.busy = PINO_LORA_BUSY;
+  p.reset = PINO_LORA_RESET;
   return comum::loraIniciar(p);
 }
 }  // namespace
