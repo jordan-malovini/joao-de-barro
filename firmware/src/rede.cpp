@@ -195,6 +195,7 @@ static void tratarEstado() {
   doc["agora"] = static_cast<uint32_t>(time(nullptr));
   doc["hora_valida"] = horaValida();
   doc["intervalo_min"] = config.intervalo_min;
+  doc["proxima_extra"] = proximaLeituraExtra();  // leitura pedida pelo Ninho (0 = nenhuma)
   doc["bancada"] = MODO_BANCADA;
   doc["versao"] = __DATE__ " " __TIME__;
   doc["desliga_em_s"] = MODO_BANCADA ? 0u : (fimMs - millis()) / 1000u;
@@ -467,6 +468,19 @@ static void tratarNuvem() {
   responderJson(200, resp);
 }
 
+// POST /api/acordar {em: [segundos desde 1970, ...]}: o Ninho pede leituras antes das regas
+static void tratarAcordar() {
+  renovar();
+  if (!autorizado()) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, servidor.arg("plain"))) return erro(400, "JSON invalido");
+  for (JsonVariantConst v : doc["em"].as<JsonArrayConst>()) pedirLeituraAs(v.as<uint32_t>());
+  JsonDocument resp;
+  resp["ok"] = true;
+  resp["proxima_extra"] = proximaLeituraExtra();
+  responderJson(200, resp);
+}
+
 static void tratarReiniciar() {
   renovar();
   if (!autorizado()) return;
@@ -602,6 +616,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
     servidor.on("/api/calibrar", HTTP_POST, tratarCalibrar);
     servidor.on("/api/nuvem", HTTP_POST, tratarNuvem);
     servidor.on("/api/reiniciar", HTTP_POST, tratarReiniciar);
+    servidor.on("/api/acordar", HTTP_POST, tratarAcordar);
     servidor.on("/api/limpar", HTTP_POST, tratarLimpar);
     servidor.on("/api/atualizar", HTTP_POST, tratarAtualizar, receberFirmware);
     servidor.onNotFound(redirecionar);  // portal cativo

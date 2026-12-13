@@ -85,6 +85,8 @@ bool acertarRelogio(int64_t agora);     // hora vinda do celular; grava no DS323
 // main.cpp
 Leitura medirAgora();                 // mede fora do intervalo (botão "Ler agora")
 void relogioAcertado(int64_t delta);  // ajusta a próxima leitura
+void pedirLeituraAs(uint32_t quando);  // leitura extra pedida pelo Ninho (antes de uma rega)
+uint32_t proximaLeituraExtra();        // 0 = nenhuma
 
 // nuvem.cpp: envio do histórico ao Google Drive (tools/drive/Codigo.gs)
 bool nuvemNaHora();          // ligado, com endereço, com hora certa e passou o intervalo
