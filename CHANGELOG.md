@@ -2,6 +2,13 @@
 
 ## [0.1] - em desenvolvimento
 
+### Mudado (13/12/2026)
+- Página pronta para aparecer dentro do Ninho: endereços relativos ("./api/...", funcionam direto e pelo Ninho em
+  `/m/<n>/`) e `?embutido` no endereço mostra só os Ajustes, sem menu. O Ninho usa isso em Ajustes de cada módulo,
+  com a mesma tela daqui, em vez de um formulário próprio.
+- Modo demonstração: aberta direto do computador, a página mostra dados de exemplo (e a tela de Ajustes aparece
+  na demonstração do Ninho).
+
 ### Adicionado
 - Estrutura inicial e documentação do projeto.
 - Firmware do protótipo v0.1 para ESP32-C6 (e C3): deep sleep, leitura do sensor capacitivo, histórico de 60 dias, Wi-Fi por ímã, botão e janelas, e página local com estado do solo, gráfico, CSV e ajustes.

@@ -154,6 +154,12 @@ details.grupo>summary small{font-weight:400;color:var(--suave);font-size:12px;ma
 .barra-salvar p{flex:1;font-size:13px;min-width:0}
 .barra-salvar .btn{min-height:40px}
 @media (min-width:900px){.barra-salvar{left:220px;bottom:0}}
+/* ?embutido: só os Ajustes, dentro do Ninho (sem menu e sem cabeçalho) */
+html.embutido .lateral,html.embutido .navinferior,html.embutido .topo{display:none!important}
+html.embutido .app{padding-left:0!important;min-height:0!important}
+html.embutido .conteudo{padding:0 0 16px!important;max-width:none}
+html.embutido body{background:transparent}
+html.embutido .barra-salvar{position:sticky!important;left:0!important;bottom:0!important;margin-top:12px}
 
 /* Diálogos e avisos */
 dialog{border:0;border-radius:16px;padding:20px;width:min(420px,calc(100vw - 32px));color:var(--texto)}
@@ -248,7 +254,7 @@ dialog .acoes-dialogo .btn{flex:1}
       <div class="cartao">
         <h3 class="titulo-secao" style="margin-bottom:4px">Baixar dados (CSV)</h3>
         <p class="suave pequeno" style="margin-bottom:10px" id="memoria">Todas as leituras guardadas na placa, em planilha.</p>
-        <div class="downloads"><a class="btn contorno" href="/historico.csv">Baixar planilha</a></div>
+        <div class="downloads"><a class="btn contorno" href="historico.csv">Baixar planilha</a></div>
       </div>
     </section>
 
@@ -427,19 +433,52 @@ const BATERIA = {boa: "Boa", media: "Média", fraca: "Fraca"};
 const CHAVE_SESSAO = "jdb_sessao";
 const HORA_MINIMA = 1704067200;  // antes disso a leitura não tem hora certa
 const app = {estado: null, config: null, periodo: "dia", desloc: 0, cache: new Map(), sujo: false, pagina: "painel"};
+// ?embutido: a página aparece dentro do Ninho (Ajustes de cada módulo), só com os Ajustes e
+// sem menu. Os pedidos passam pelo Ninho (/m/<n>/...), que põe a senha deste sensor neles.
+const EMBUTIDO = new URLSearchParams(location.search).has("embutido");
+if (EMBUTIDO) document.documentElement.classList.add("embutido");
+// Endereços relativos ("./api/estado"): funcionam direto no sensor e também pelo Ninho em /m/<n>/.
+const endereco = caminho => caminho.startsWith("/") ? "." + caminho : caminho;
 let token = "";
 try { token = localStorage.getItem(CHAVE_SESSAO) || ""; } catch (e) {}
+if (EMBUTIDO) token = "pelo-ninho";  // o Ninho troca pela senha guardada deste sensor
 
 function guardarSessao(t) {
+  if (EMBUTIDO) return;  // a sessão é a do Ninho
   token = t || "";
   try { t ? localStorage.setItem(CHAVE_SESSAO, t) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) {}
   $("chipSessao").textContent = token ? "Sair" : "Entrar";
 }
 
+// Arquivo aberto direto do computador (ou dentro da demonstração do Ninho): dados de exemplo, nada é gravado.
+const DEMO = location.protocol === "file:";
+const demoAjustes = {nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
+  critico: 30, intervalo_min: 30, tempo_ap_min: 10, fuso_min: -180, casa_nome: "Casa", ap_nome: "JoaoDeBarro-Cafe", ap_sempre: false,
+  ntp: true, nuvem: true, nuvem_url: "https://script.google.com/macros/s/exemplo/exec", nuvem_min: 360,
+  janelas: [{inicio_min: 420, duracao_min: 30}, {inicio_min: 1080, duracao_min: 30}]};
+function demoApi(caminho, corpo) {
+  const agora = Math.floor(Date.now() / 1000);
+  if (caminho.startsWith("/api/estado")) return {versao: "demonstração", agora, hora_valida: true, nome: demoAjustes.nome, cultura: "café",
+    profundidade_cm: demoAjustes.profundidade_cm, capacidade: 2880, registros: 1210, intervalo_min: demoAjustes.intervalo_min, bancada: false, desliga_em_s: 540,
+    casa: {nome: "Casa", conectada: true, ip: "192.168.0.41", endereco: "http://joaodebarro.local"}, ap_nome: demoAjustes.ap_nome,
+    nuvem: {ligada: true, ultimo: agora - 3600, pendentes: 0, resultado: "enviado", resultado_em: agora - 3600, sem_hora: 0},
+    leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}};
+  if (caminho.startsWith("/api/config") && corpo === undefined) return JSON.parse(JSON.stringify(demoAjustes));
+  if (caminho.startsWith("/api/config")) { Object.assign(demoAjustes, corpo); return {ok: true}; }
+  if (caminho.startsWith("/api/historico")) {
+    const p = new URLSearchParams(caminho.split("?")[1]), pontos = [];
+    for (let t = +p.get("desde"); t < Math.min(+p.get("ate"), agora); t += 1800) pontos.push([t, Math.round(580 + 90 * Math.sin(t / 43200))]);
+    return {pontos};
+  }
+  if (caminho.startsWith("/api/entrar")) return {ok: true, token: "demo"};
+  return {ok: true};
+}
+
 async function api(caminho, corpo) {
+  if (DEMO) return demoApi(caminho, corpo);
   const opcoes = corpo === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(corpo)};
   if (token) opcoes.headers = Object.assign(opcoes.headers || {}, {"X-Token": token});
-  const r = await fetch(caminho, opcoes);
+  const r = await fetch(endereco(caminho), opcoes);
   const dados = await r.json().catch(() => ({}));
   if (r.status === 401) { guardarSessao(""); mostrarEntrar(); }
   if (!r.ok) throw new Error(dados.erro || ("erro " + r.status));
@@ -482,6 +521,7 @@ function ha(segundos) {
    --------------------------------------------------------------------- */
 const TITULOS = {painel: "Painel", historico: "Histórico", ajustes: "Ajustes"};
 function irPara(pagina) {
+  if (EMBUTIDO) pagina = "ajustes";
   if (!TITULOS[pagina]) pagina = "painel";
   app.pagina = pagina;
   Object.keys(TITULOS).forEach(p => $(p).classList.toggle("oculto", p !== pagina));
@@ -925,7 +965,7 @@ $("arqFirmware").addEventListener("change", ev => {
     const texto = $("textoFirmware"), dados = new FormData();
     dados.append("firmware", f, f.name);
     const x = new XMLHttpRequest();
-    x.open("POST", "/api/atualizar");
+    x.open("POST", endereco("/api/atualizar"));
     x.setRequestHeader("X-Token", token);
     x.upload.onprogress = p => { if (p.lengthComputable) texto.textContent = `Enviando… ${Math.round(p.loaded * 100 / p.total)} %`; };
     x.onload = () => {
@@ -941,7 +981,7 @@ $("arqFirmware").addEventListener("change", ev => {
 
 guardarSessao(token);
 irPara(location.hash.slice(1) || "painel");
-acertarHora(false).catch(() => {}).then(atualizar);
+(EMBUTIDO ? Promise.resolve() : acertarHora(false).catch(() => {})).then(atualizar);
 setInterval(() => { if (!document.hidden) atualizar(); }, 30000);
 </script>
 </body>
