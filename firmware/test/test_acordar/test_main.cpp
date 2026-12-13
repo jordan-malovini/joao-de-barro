@@ -11,7 +11,7 @@ void tearDown() {}
 static const uint32_t T = 1800000000;
 
 static void anotaEmOrdem() {
-  Extras x;
+  LeiturasExtras x;
   anotarExtra(x, T + 3000, T);
   anotarExtra(x, T + 1000, T);
   TEST_ASSERT_EQUAL_UINT32(T + 1000, x.em[0]);
@@ -19,7 +19,7 @@ static void anotaEmOrdem() {
 }
 
 static void ignoraPassadoLongeERepetido() {
-  Extras x;
+  LeiturasExtras x;
   anotarExtra(x, T - 10, T);
   anotarExtra(x, T + 3 * 86400, T);
   anotarExtra(x, T + 1000, T);
@@ -29,7 +29,7 @@ static void ignoraPassadoLongeERepetido() {
 }
 
 static void cheioFicaComOsMaisCedo() {
-  Extras x;
+  LeiturasExtras x;
   for (uint32_t i = 1; i <= 4; i++) anotarExtra(x, T + i * 1000, T);
   anotarExtra(x, T + 9000, T);  // mais tarde: fica de fora
   TEST_ASSERT_EQUAL_UINT32(T + 4000, x.em[3]);
@@ -39,7 +39,7 @@ static void cheioFicaComOsMaisCedo() {
 }
 
 static void acordaNoQueVemAntes() {
-  Extras x;
+  LeiturasExtras x;
   TEST_ASSERT_EQUAL_UINT32(T + 1800, proximoAcordar(x, T + 1800));
   anotarExtra(x, T + 600, T);
   TEST_ASSERT_EQUAL_UINT32(T + 600, proximoAcordar(x, T + 1800));
@@ -47,7 +47,7 @@ static void acordaNoQueVemAntes() {
 }
 
 static void venceETira() {
-  Extras x;
+  LeiturasExtras x;
   anotarExtra(x, T + 600, T);
   anotarExtra(x, T + 1200, T);
   TEST_ASSERT_FALSE(vencerExtras(x, T + 500));

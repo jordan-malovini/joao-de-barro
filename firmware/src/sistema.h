@@ -85,6 +85,10 @@ bool acertarRelogio(int64_t agora);     // hora vinda do celular; grava no DS323
 // main.cpp
 Leitura medirAgora();                 // mede fora do intervalo (botão "Ler agora")
 void relogioAcertado(int64_t delta);  // ajusta a próxima leitura
+// radio.cpp: LoRa (opcional, base comum)
+void radioMandarLeitura(const Leitura& l);  // manda e escuta 1,5 s a resposta do Ninho
+void radioDormir();
+uint16_t radioId();                          // o número deste sensor no rádio (do MAC)
 void pedirLeituraAs(uint32_t quando);  // leitura extra pedida pelo Ninho (antes de uma rega)
 uint32_t proximaLeituraExtra();        // 0 = nenhuma
 

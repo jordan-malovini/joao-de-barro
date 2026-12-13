@@ -35,7 +35,7 @@ static constexpr uint16_t BATERIA_SEM_WIFI_mV = 3200;
 // Próxima leitura, no relógio do sistema (continua contando no deep sleep).
 RTC_DATA_ATTR static uint32_t proximaLeitura = 0;
 // Leituras extras pedidas pelo Ninho, antes das regas (lib/Medicao/src/Acordar.h)
-RTC_DATA_ATTR static Extras extras_;
+RTC_DATA_ATTR static LeiturasExtras extras_;
 
 static Leitura medirSeForHora(bool forcar) {
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));
@@ -43,6 +43,7 @@ static Leitura medirSeForHora(bool forcar) {
   if (!forcar && !extra && agora < proximaLeitura) return Leitura{};
   const Leitura l = medir();
   registrar(l);
+  radioMandarLeitura(l);  // LoRa, se houver: o Ninho recebe e pode responder (hora, leitura antes da rega)
   proximaLeitura = agora + config.intervalo_min * 60u;
   Serial.printf("[leitura] %u mV -> %.1f %% (%s), bateria %u mV\n", l.bruto_mV, l.umidade,
                 nomeEstado(l.estado), l.bateria_mV);
@@ -68,6 +69,7 @@ static bool acordouPeloBotao(esp_sleep_wakeup_cause_t causa) {
 
 [[noreturn]] static void dormir() {
   desligarRede();
+  radioDormir();
   descarregarPendentes();  // não perde leituras se a bateria acabar no sono
 
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));

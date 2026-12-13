@@ -53,6 +53,7 @@
 
 #include "pagina_gz.h"
 #include "pinos.h"
+#include "RadioLora.h"
 #include "sistema.h"
 
 namespace jdb {
@@ -341,6 +342,7 @@ static void tratarConfigGet() {
   if (!autorizado()) return;
   JsonDocument doc;
   doc["nome"] = config.nome;
+  comum::loraLerConfig(doc.as<JsonObject>());  // pinos do rádio LoRa (gravados à parte, base comum)
   doc["cultura"] = config.cultura;
   doc["profundidade_cm"] = config.profundidade_cm;
   doc["seco_mV"] = config.cal.seco_mV;
@@ -378,6 +380,7 @@ static void tratarConfigPost() {
   if (!autorizado()) return;
   JsonDocument doc;
   if (!lerCorpo(doc)) return;
+  if (const char* e = comum::loraAplicarConfig(doc.as<JsonVariantConst>())) return erro(400, e);  // vale ao reiniciar
   Config nova = config;
   copiarTexto(nova.nome, sizeof(nova.nome), doc["nome"]);
   copiarTexto(nova.cultura, sizeof(nova.cultura), doc["cultura"]);
