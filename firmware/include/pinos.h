@@ -13,7 +13,7 @@
 
 #if defined(JDB_PLACA_C3)
 constexpr uint8_t PINO_SENSOR = 3;        // saída AOUT do sensor capacitivo (ADC1_CH3)
-constexpr uint8_t PINO_BATERIA = 1;       // meio do divisor 1 MΩ + 1 MΩ (ADC1_CH1)
+constexpr uint8_t PINO_BATERIA = 1;       // meio do divisor 100 kΩ + 100 kΩ (ADC1_CH1)
 constexpr uint8_t PINO_LIGA_SENSOR = 10;  // alimenta o sensor só durante a leitura
 constexpr uint8_t PINO_ACORDAR = 5;       // reed switch + botão, em paralelo, para o GND
 constexpr uint8_t PINO_SDA = 6;           // RTC DS3231
@@ -49,7 +49,8 @@ constexpr int8_t PINO_LORA_BUSY = 4;
 constexpr int8_t PINO_LORA_RESET = 14;
 #endif
 
-// Divisor da bateria: 1 MΩ em cima e 1 MΩ embaixo, com 100 nF no pino.
+// Divisor da bateria: 100 kΩ em cima e 100 kΩ embaixo (gasta ~21 µA), com 1 µF no pino.
+// Qualquer par de resistores iguais serve: o firmware só usa a proporção de 1 para 2.
 constexpr float DIVISOR_BATERIA = 2.0f;
 
 // Tipo de sensor de solo.

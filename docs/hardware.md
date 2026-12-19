@@ -1,4 +1,4 @@
-# Hardware (candidatos; nada comprado)
+# Hardware (compras de 2026-12-19; nada chegou ainda do AliExpress)
 
 ## Rádio e placa
 
@@ -10,12 +10,46 @@ Cuidados: conferir se é a versão de 915 MHz, nunca transmitir sem antena, veri
 
 ## Sensor de solo
 
-- Protótipo (decidido em 2026-12-08): sensor resistivo com sonda anticorrosiva, módulo LM393 com saídas AO e DO, 3,3–12 V. Só a sonda vai enterrada; o módulo fica na caixa.
+- Protótipo (decidido em 2026-12-08): sensor resistivo com sonda anticorrosiva, módulo LM393 com saídas AO e DO, 3,3–12 V. Só a sonda vai enterrada; o módulo fica na caixa. **Comprado no Mercado Livre** (ainda não chegou).
+- O resistivo é afetado por adubo e sal no solo (água mais condutora lê como mais úmida): calibrar na terra do local e olhar a tendência, não só o número. O capacitivo sofre bem menos com isso.
+- Para confirmar o tipo quando chegar: o resistivo tem duas lâminas de metal à mostra e uma plaquinha com o chip LM393 e um potenciômetro azul.
 - Cuidado com o resistivo: a sonda corrói enquanto passa corrente pela terra. O firmware só alimenta o sensor por ~80 ms a cada leitura (~4 s por dia). Acompanhar a sonda nas primeiras semanas e anotar no diário.
 - Alternativa suportada pelo firmware: capacitivo v2.0.
 - Campo: industrial RS485, com conversor RS485 e fonte elevadora ligada só na leitura.
 - Futuro: sonda de perfil (vários níveis num tubo).
 - Cada tipo de solo precisa de calibração própria.
+
+## Energia: painel, carregador, bateria e regulador
+
+```
+Painel ──► CN3791 (porta SOLAR)
+Bateria ─► CN3791 (porta BAT #1)
+Regulador de 3,3 V e divisor ◄── CN3791 (porta BAT #2, em paralelo com a bateria)
+Regulador ──► pino 3V3 do ESP
+```
+
+As 4 portas do CN3791 são 2 pares em paralelo: duas de SOLAR e duas de BAT. O ESP não liga na saída do carregador, e sim na bateria, por um regulador.
+
+| Peça | Detalhe |
+| --- | --- |
+| Painel solar | 6 V nominal; 7,1 V sem carga com pouco sol (Mercado Livre; potência ainda não conferida) |
+| Carregador | CN3791 versão 6V (AliExpress), carrega uma célula até 4,2 V, com MPPT; entrada de 4,5 a 28 V |
+| Bateria | células de lítio com proteção (Mercado Livre): 2 kits de 2 células; medida inicial 4,12 V. Uma célula já deve bastar; a outra fica de reserva |
+| Regulador de 3,3 V | HT7833 em TO-92 (AliExpress, 10 unidades) |
+| Divisor da bateria | 100 kΩ + 100 kΩ, com 1 µF entre o ponto do meio e o GND; o ponto do meio vai no GPIO 3 |
+| RTC | DS3231 (AliExpress, 3 módulos) |
+
+Cuidados:
+
+1. **Conferir a polaridade dos conectores do CN3791 com o multímetro** antes de ligar; as cores do cabo nem sempre seguem as marcações da placa.
+2. Ligar a **bateria primeiro** e depois o painel.
+3. **HT7833:** é um LDO de 3,3 V. A folha de dados lista só SOT-23 e SOT-89, não TO-92: **ler a marcação do chip quando chegar** e conferir a ordem dos pinos pela folha dele antes de ligar (ligar ao contrário queima o regulador e pode queimar o ESP). O consumo parado é de alguns µA na maioria das folhas, mas algumas cópias trazem "4 mA": medir na bancada.
+4. A queda do regulador sobe com a corrente. Abaixo de uns 3,5 V a bateria já não segura os 3,3 V nos picos do rádio: **o firmware ainda não tem corte por bateria baixa; a fazer**.
+5. **Nunca deixar o regulador ligado no 3V3 com o cabo USB conectado** ao mesmo tempo: são duas fontes. Desconectar a saída do regulador antes de gravar.
+6. Placas de desenvolvimento costumam ter um LED de energia que fica aceso sempre. Se a bateria durar menos que o esperado, ele é o primeiro suspeito.
+7. Conectores JST PH 2.0 de 2 pinos (10 pares, AliExpress): conferir na chegada se vieram com as caixinhas e os terminais.
+
+Peças que ainda faltam: módulo LoRa SX1262 e antenas; porta-pilhas, se for usar.
 
 ## Profundidade (ponto de partida, a conferir em campo)
 
@@ -33,7 +67,7 @@ Cavar perto de um cacaueiro para ver onde estão as raízes finas. Colocar o sen
 | GPIO | Ligado em | Observação |
 | --- | --- | --- |
 | 2 | Saída AO do sensor de solo | ADC1 |
-| 3 | Meio do divisor da bateria (1 MΩ + 1 MΩ) | ADC1 |
+| 3 | Meio do divisor da bateria (100 kΩ + 100 kΩ, com 1 µF ao GND) | ADC1 |
 | 19 | VCC do sensor | Liga só na leitura |
 | 1 | Reed switch e botão, ao GND | LP GPIO: acorda a placa |
 | 6, 7 | SDA e SCL do RTC DS3231 | |
