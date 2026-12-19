@@ -46,7 +46,7 @@ Cuidados:
 3. **HT7833:** é um LDO de 3,3 V. A folha de dados lista só SOT-23 e SOT-89, não TO-92: **ler a marcação do chip quando chegar** e conferir a ordem dos pinos pela folha dele antes de ligar (ligar ao contrário queima o regulador e pode queimar o ESP). O consumo parado é de alguns µA na maioria das folhas, mas algumas cópias trazem "4 mA": medir na bancada.
 4. A queda do regulador sobe com a corrente. Abaixo de uns 3,5 V a bateria já não segura os 3,3 V nos picos do rádio: **o firmware ainda não tem corte por bateria baixa; a fazer**.
 5. **Nunca deixar o regulador ligado no 3V3 com o cabo USB conectado** ao mesmo tempo: são duas fontes. Desconectar a saída do regulador antes de gravar.
-6. Placas de desenvolvimento costumam ter um LED de energia que fica aceso sempre. Se a bateria durar menos que o esperado, ele é o primeiro suspeito.
+6. Placas de desenvolvimento costumam ter um LED de energia que fica aceso sempre. Na placa de teste do Jordan (Nano ESP32C6-1) **nenhum LED fica aceso** quando ela é alimentada, então esse gasto não existe nela. O firmware do C6 nunca acende o LED colorido (`PINO_LED = -1`). Isso não mede o consumo do sono: o regulador e o resto da placa continuam a medir na bancada.
 7. Conectores JST PH 2.0 de 2 pinos (10 pares, AliExpress): conferir na chegada se vieram com as caixinhas e os terminais.
 
 Peças que ainda faltam: módulo LoRa SX1262 e antenas; porta-pilhas, se for usar.
