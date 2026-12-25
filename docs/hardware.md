@@ -2,7 +2,8 @@
 
 ## Rádio e placa
 
-- LoRa com SX1262 na faixa de 915 MHz.
+- Sem peça extra, cada leitura já vai ao Ninho por **ESP-NOW** (o rádio Wi-Fi da própria placa), com alcance de dezenas de metros.
+- LoRa com SX1262 na faixa de 915 MHz, para longe.
 - Protótipo: duas placas prontas iguais (ESP32 + LoRa, tipo Heltec ou LilyGO).
 - Versão final: a decidir após medir alcance e consumo; candidata, ESP32 + módulo LoRa separado.
 
@@ -44,9 +45,9 @@ Cuidados:
 1. **Conferir a polaridade dos conectores do CN3791 com o multímetro** antes de ligar; as cores do cabo nem sempre seguem as marcações da placa.
 2. Ligar a **bateria primeiro** e depois o painel.
 3. **HT7833:** é um LDO de 3,3 V. A folha de dados lista só SOT-23 e SOT-89, não TO-92: **ler a marcação do chip quando chegar** e conferir a ordem dos pinos pela folha dele antes de ligar (ligar ao contrário queima o regulador e pode queimar o ESP). O consumo parado é de alguns µA na maioria das folhas, mas algumas cópias trazem "4 mA": medir na bancada.
-4. A queda do regulador sobe com a corrente. Abaixo de uns 3,5 V a bateria já não segura os 3,3 V nos picos do rádio: **o firmware ainda não tem corte por bateria baixa; a fazer**.
+4. A queda do regulador sobe com a corrente (até 0,5 V a 500 mA, pela folha). Por isso o firmware pula as janelas de Wi-Fi abaixo de 3,50 V e não liga o Wi-Fi nem o rádio abaixo de 3,40 V (só mede e dorme); quem acabou de ligar a placa ainda consegue entrar. Sem o divisor ligado (leitura abaixo de 2,5 V) nada é cortado. Se a placa reiniciar por queda de tensão, ela só mede e volta a dormir.
 5. **Nunca deixar o regulador ligado no 3V3 com o cabo USB conectado** ao mesmo tempo: são duas fontes. Desconectar a saída do regulador antes de gravar.
-6. Placas de desenvolvimento costumam ter um LED de energia que fica aceso sempre. Se a bateria durar menos que o esperado, ele é o primeiro suspeito.
+6. Placas de desenvolvimento costumam ter um LED de energia que fica aceso sempre. Na placa de teste do Jordan (Nano ESP32C6-1) **nenhum LED fica aceso** quando ela é alimentada, então esse gasto não existe nela. O firmware do C6 nunca acende o LED colorido (`PINO_LED = -1`). Isso não mede o consumo do sono: o regulador e o resto da placa continuam a medir na bancada.
 7. Conectores JST PH 2.0 de 2 pinos (10 pares, AliExpress): conferir na chegada se vieram com as caixinhas e os terminais.
 
 Peças que ainda faltam: módulo LoRa SX1262 e antenas; porta-pilhas, se for usar.

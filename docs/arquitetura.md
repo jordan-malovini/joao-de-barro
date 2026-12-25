@@ -12,6 +12,8 @@ A ideia é o mesmo código servir para nó e repetidor, mudando a configuração
 
 ## Troca de mensagens
 
+**Plano, para quando o LoRa estiver em uso.** Hoje o firmware manda a leitura (ESP-NOW e LoRa) sem esperar confirmação.
+
 1. O nó acorda e mede.
 2. Escuta o canal; se estiver ocupado, espera um tempo aleatório.
 3. Envia e aguarda a confirmação (ACK).

@@ -6,7 +6,7 @@ Rede modular de sensores de umidade do solo por rádio, alimentada por placa sol
 
 ## Estado
 
-Protótipo v0.1: um ponto de medição com ESP32-C6, sem rádio, com página local pelo Wi-Fi da placa. Firmware em [`firmware/`](firmware/README.md), ainda não testado na placa. A rede LoRa abaixo é o próximo passo.
+Protótipo v0.1: um ponto de medição com ESP32-C6, sem LoRa, com página local pelo Wi-Fi da placa. Com o [Ninho](https://github.com/jordan-malovini/ninho) por perto, cada leitura já vai para ele por ESP-NOW. Firmware em [`firmware/`](firmware/README.md), ainda não testado na placa. A rede LoRa abaixo é o próximo passo.
 
 ## Como funciona
 
@@ -17,7 +17,7 @@ Protótipo v0.1: um ponto de medição com ESP32-C6, sem rádio, com página loc
 
 - Quantos nós forem necessários, cada um com seu ID.
 - O nó dorme, acorda a cada 30 min (ajustável), mede, envia e volta a dormir.
-- O receptor carimba a hora; os nós não têm RTC.
+- Cada nó tem relógio próprio (DS3231), e o Ninho manda a hora certa quando responde.
 
 ## Documentação
 
