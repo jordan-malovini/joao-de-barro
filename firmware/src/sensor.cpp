@@ -15,6 +15,9 @@ namespace jdb {
 
 static constexpr size_t AMOSTRAS = 16;
 
+RTC_DATA_ATTR static VigiaSensor vigia;
+RTC_DATA_ATTR static FalhaSensor falha = FalhaSensor::Nenhuma;
+
 static uint16_t lerMediana(uint8_t pino) {
   uint16_t a[AMOSTRAS];
   for (size_t i = 0; i < AMOSTRAS; i++) {
@@ -46,7 +49,15 @@ Leitura medir() {
   l.bateria_mV = lerBateria();
   l.umidade = umidadePercentual(l.bruto_mV, config.cal);
   l.estado = classificar(l.umidade, config.lim);
+  l.falha = falha = conferirSensor(vigia, l.bruto_mV, l.umidade, l.tempo);
   return l;
+}
+
+FalhaSensor falhaDoSensor() { return falha; }
+
+void esquecerSensor() {
+  vigia = VigiaSensor{};
+  falha = FalhaSensor::Nenhuma;
 }
 
 }  // namespace jdb

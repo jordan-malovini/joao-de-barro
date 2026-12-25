@@ -64,7 +64,8 @@ function lerDados() {
 
 // Limites de cor de cada ponto; vale o da planilha mais nova.
 function lerLimites(planilha, nome, r) {
-  const aba = planilha.getSheetByName("limites");
+  // Script só do João-de-Barro: aba "limites" na planilha do mês. Script do sítio: planilha "JOAO DE BARRO limites".
+  const aba = / limites$/.test(nome) ? planilha.getSheets()[0] : planilha.getSheetByName("limites");
   if (!aba || aba.getLastRow() < 2) return;
   aba.getRange(2, 1, aba.getLastRow() - 1, 4).getValues().forEach(function (l) {
     const ponto = String(l[0]).replace(/^'/, "");

@@ -2,6 +2,25 @@
 
 ## [0.1] - em desenvolvimento
 
+### Corrigido (24/12/2026)
+- Guias de montagem: a bateria entra pelo regulador HT7833 no pino **3V3** (não no 5V), e o divisor é de 100 kΩ + 100 kΩ com 1 µF.
+- O firmware publicado agora dorme: o modo bancada saiu do `platformio.ini` e virou um interruptor em Ajustes, desligado de fábrica.
+- Os pedidos automáticos do Ninho não mantêm mais o Wi-Fi ligado.
+- Fio solto não vira leitura boa: sensor sem sinal ou sonda solta aparece como aviso e não vale para a rega.
+- A leitura chega ao Ninho mesmo sem LoRa (ESP-NOW, testando canal por canal).
+- Bateria fraca: abaixo de 3,50 V pula as faixas de horário; abaixo de 3,40 V não liga Wi-Fi nem rádio.
+- Dois sensores não se misturam mais: cada um tem o endereço `joaodebarro-<número>.local`.
+- Sem senha não dá mais para reiniciar a placa pelo envio de firmware nem mudar a hora de quem já está certo; arquivo de outro módulo é recusado.
+- Compilação automática: versão da ferramenta fixada, C3 conferida e mudanças em `comum/` também disparam.
+- Rótulos ligados aos campos de horário e dos pinos do LoRa.
+- Leitura com defeito aparece na tela, mas não entra no histórico, no CSV nem no Drive.
+- O acerto de relógio que vem do Ninho não bagunça mais o horário da próxima leitura.
+- Depois de desligar, a numeração das mensagens começa num número qualquer (o Ninho não a confunde com repetida).
+- **Ao atualizar:** o endereço passa a ser `joaodebarro-<número>.local` e o sensor sem nome passa a se chamar
+  "Sensor <número>". No Ninho, guarde a senha de novo e apague a entrada antiga; no Sabiá Lite, escolha o sensor
+  de novo em cada setor.
+- Painel do Drive: também lê os limites quando quem grava é o script único do sítio (documentado em `docs/drive.md`).
+
 ### Mudado (13/12/2026)
 - Página pronta para aparecer dentro do Ninho: endereços relativos ("./api/...", funcionam direto e pelo Ninho em
   `/m/<n>/`) e `?embutido` no endereço mostra só os Ajustes, sem menu. O Ninho usa isso em Ajustes de cada módulo,

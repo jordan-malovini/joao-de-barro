@@ -49,6 +49,30 @@ const char* nomeNivelBateria(NivelBateria n) {
   return "fraca";
 }
 
+bool bateriaPermite(uint16_t mV, uint16_t minimo) {
+  return mV < BATERIA_SEM_LEITURA_mV || mV >= minimo;
+}
+
+FalhaSensor conferirSensor(VigiaSensor& v, uint16_t mV, float umidade, uint32_t agora) {
+  if (mV < SENSOR_SEM_SINAL_mV) return FalhaSensor::SemSinal;
+  // De 25 % ou mais para quase zero em poucas horas não acontece na terra. Fica marcado
+  // até voltar a ler alguma umidade (a rega pelo horário molha a terra e tira a dúvida).
+  if (umidade <= 2.0f && v.ultima >= 25.0f && agora - v.quando <= 6u * 3600u) v.solto = true;
+  else if (umidade > 5.0f) v.solto = false;
+  if (v.solto) return FalhaSensor::Solto;
+  v.ultima = umidade;
+  v.quando = agora;
+  return FalhaSensor::Nenhuma;
+}
+
+const char* textoFalha(FalhaSensor f) {
+  switch (f) {
+    case FalhaSensor::SemSinal: return "sensor sem sinal: confira a alimentacao e os fios";
+    case FalhaSensor::Solto: return "a leitura caiu para zero de repente: confira a sonda";
+    default: return "";
+  }
+}
+
 uint16_t mediana(uint16_t* v, size_t n) {
   if (n == 0) return 0;
   // ordenação por inserção: n é pequeno (16 amostras)

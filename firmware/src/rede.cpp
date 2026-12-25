@@ -5,7 +5,8 @@
 //
 // Wi-Fi da casa (opcional, em Ajustes > Rede): enquanto a rede está ligada, o
 // ESP também entra no Wi-Fi da casa, como o Sabiá. A página abre no computador
-// por http://joaodebarro.local (ou pelo IP), sem trocar de rede. A rede
+// por http://joaodebarro-<número>.local (ou pelo IP), sem trocar de rede; o número
+// é o mesmo do rádio, para dois sensores não se confundirem no Ninho. A rede
 // própria continua ligada junto, de reserva (é ela que o celular usa no campo).
 // Se o Wi-Fi da casa não responder, tenta de novo a cada minuto. Com
 // "rede própria sempre ligada" desligado, ela sai 1 min depois de conectar na
@@ -15,10 +16,10 @@
 // A rede desliga quando:
 //  - passou o tempo pedido (ímã/botão: config.tempo_ap_min; janela: até o
 //    fim dela) e não há celular conectado; cada pedido da página renova o
-//    prazo por config.tempo_ap_min;
+//    prazo por config.tempo_ap_min (os que o Ninho faz sozinho, não);
 //  - ou, passado esse tempo, 30 min sem nenhum pedido com celular conectado.
 // Dentro de uma faixa de horário ela fica ligada até o fim da faixa.
-// No modo bancada (MODO_BANCADA) ela nunca desliga sozinha.
+// No modo bancada (Ajustes > Leituras e Wi-Fi) ela nunca desliga sozinha.
 //
 // Endereços (todos em JSON, menos a página e o CSV):
 //   GET  /                     página (embutida, ver embutir_pagina.py)
@@ -26,7 +27,8 @@
 //   GET  /api/historico?dias=7 pontos [tempo, umidade x10]
 //        /api/historico?desde=s&ate=s  (segundos desde 1970)
 //   GET  /historico.csv        todo o histórico
-//   POST /api/hora             {"agora": s, "fuso_min": -180}  (o celular manda)
+//   POST /api/hora             {"agora": s, "fuso_min": -180}  (o celular manda; sem o token
+//                              só acerta quem está sem hora ou com menos de 15 min de desvio)
 //   POST /api/ler              mede agora
 //   POST /api/entrar           {"senha": "..."} -> {"token": "..."}
 //                              O token fica gravado na placa e vale até a
@@ -51,9 +53,11 @@
 #include <esp_random.h>
 #include <time.h>
 
+#include "MarcaFirmware.h"
+#include "RadioLora.h"
+#include "Texto.h"
 #include "pagina_gz.h"
 #include "pinos.h"
-#include "RadioLora.h"
 #include "sistema.h"
 
 namespace jdb {
@@ -68,16 +72,17 @@ static uint32_t ultimoPedidoMs = 0;
 static char token[17] = "";  // sessão dos ajustes, gravada na NVS
 
 static const char* const TIPO_JSON = "application/json";
-static const char* const NOME_NA_REDE = "joaodebarro";  // http://joaodebarro.local
-
-
-
+static char nomeNaRede[24] = "joaodebarro";  // http://joaodebarro-<número>.local
 
 static bool casaConectada = false;
 static uint32_t ultimaTentativaMs = 0, conectadaDesdeMs = 0, semCasaDesdeMs = 0;
 static bool reconfigurar = false, apLigado = false, horaFeita = false;
 static bool pedidoNuvem = false, reiniciar = false;
-static char ssidAp[40] = "";
+static char ssidAp[33] = "";
+
+static void montarNomeNaRede() {
+  snprintf(nomeNaRede, sizeof(nomeNaRede), "joaodebarro-%u", radioId());
+}
 
 static void conectarCasa() {
   casaConectada = false;
@@ -107,11 +112,14 @@ static void preencherCasa(JsonObject o) {
   o["conectada"] = casaConectada;
   if (casaConectada) {
     o["ip"] = WiFi.localIP().toString();
-    o["endereco"] = String("http://") + NOME_NA_REDE + ".local";
+    o["endereco"] = String("http://") + nomeNaRede + ".local";
   }
 }
 
+// Cada pedido de quem usa a página renova o prazo. Os que o Ninho faz sozinho (com o
+// cabeçalho X-Ninho) não contam: senão o sensor nunca desligaria o Wi-Fi.
 static void renovar() {
+  if (servidor.hasHeader("X-Ninho")) return;
   ultimoPedidoMs = millis();
   const uint32_t novoFim = ultimoPedidoMs + config.tempo_ap_min * 60000u;
   if (static_cast<int32_t>(novoFim - fimMs) > 0) fimMs = novoFim;
@@ -156,8 +164,10 @@ static void novaSessao() {
   }
 }
 
+static bool temSessao() { return token[0] && servidor.header("X-Token") == token; }
+
 static bool autorizado() {
-  if (token[0] && servidor.header("X-Token") == token) return true;
+  if (temSessao()) return true;
   erro(401, "entre com a senha");
   return false;
 }
@@ -185,6 +195,7 @@ static void preencherLeitura(JsonObject o, const Leitura& l) {
   o["bruto_mV"] = l.bruto_mV;
   o["bateria_mV"] = l.bateria_mV;
   o["bateria"] = nomeNivelBateria(nivelBateria(l.bateria_mV));
+  if (l.falha != FalhaSensor::Nenhuma) o["falha"] = textoFalha(l.falha);
 }
 
 static void tratarEstado() {
@@ -197,9 +208,11 @@ static void tratarEstado() {
   doc["hora_valida"] = horaValida();
   doc["intervalo_min"] = config.intervalo_min;
   doc["proxima_extra"] = proximaLeituraExtra();  // leitura pedida pelo Ninho (0 = nenhuma)
-  doc["bancada"] = MODO_BANCADA;
+  doc["bancada"] = extras.bancada;
+  doc["radio_id"] = radioId();
   doc["versao"] = __DATE__ " " __TIME__;
-  doc["desliga_em_s"] = MODO_BANCADA ? 0u : (fimMs - millis()) / 1000u;
+  const int32_t resta = static_cast<int32_t>(fimMs - millis());
+  doc["desliga_em_s"] = extras.bancada || resta < 0 ? 0u : static_cast<uint32_t>(resta) / 1000u;
   JsonObject lim = doc["limites"].to<JsonObject>();
   lim["encharcado"] = config.lim.encharcado;
   lim["atencao"] = config.lim.atencao;
@@ -301,7 +314,12 @@ static void tratarHora() {
   if (!lerCorpo(doc)) return;
   const int64_t novo = doc["agora"] | 0LL;
   if (novo < HORA_MINIMA_VALIDA) return erro(400, "hora invalida");
-  if (doc["fuso_min"].is<int>()) {
+  // Sem senha só acerta quem está sem hora ou tem um desvio pequeno (o Ninho faz isso
+  // sozinho); o fuso, só quem está sem hora.
+  const bool semHora = !horaValida(), dono = temSessao();
+  const int64_t desvio = novo - static_cast<int64_t>(time(nullptr));
+  if (!dono && !semHora && (desvio > 900 || desvio < -900)) return erro(403, "entre com a senha para mudar a hora");
+  if ((dono || semHora) && doc["fuso_min"].is<int>()) {
     const int fuso = doc["fuso_min"];
     if (fuso >= -720 && fuso <= 840 && fuso != config.fuso_min) {
       config.fuso_min = fuso;
@@ -353,6 +371,7 @@ static void tratarConfigGet() {
   doc["intervalo_min"] = config.intervalo_min;
   doc["tempo_ap_min"] = config.tempo_ap_min;
   doc["fuso_min"] = config.fuso_min;
+  doc["bancada"] = extras.bancada;
   // As senhas (casa e rede própria) nunca saem da placa.
   doc["casa_nome"] = extras.casa_nome;
   doc["ap_nome"] = ssidAp;
@@ -380,7 +399,6 @@ static void tratarConfigPost() {
   if (!autorizado()) return;
   JsonDocument doc;
   if (!lerCorpo(doc)) return;
-  if (const char* e = comum::loraAplicarConfig(doc.as<JsonVariantConst>())) return erro(400, e);  // vale ao reiniciar
   Config nova = config;
   copiarTexto(nova.nome, sizeof(nova.nome), doc["nome"]);
   copiarTexto(nova.cultura, sizeof(nova.cultura), doc["cultura"]);
@@ -436,6 +454,7 @@ static void tratarConfigPost() {
   }
   ex.ap_sempre = doc["ap_sempre"] | ex.ap_sempre;
   ex.ntp = doc["ntp"] | ex.ntp;
+  ex.bancada = doc["bancada"] | ex.bancada;
   ex.nuvem = doc["nuvem"] | ex.nuvem;
   copiarTexto(ex.nuvem_url, sizeof(ex.nuvem_url), doc["nuvem_url"]);
   ex.nuvem_min = doc["nuvem_min"] | ex.nuvem_min;
@@ -446,6 +465,9 @@ static void tratarConfigPost() {
   const bool mudouRede = strcmp(ex.casa_nome, extras.casa_nome) != 0 ||
                          strcmp(ex.casa_senha, extras.casa_senha) != 0 ||
                          ex.ap_sempre != extras.ap_sempre;
+  // O rádio LoRa grava à parte: só depois de tudo o resto ter passado.
+  if (const char* e = comum::loraAplicarConfig(doc.as<JsonVariantConst>())) return erro(400, e);  // vale ao reiniciar
+  if (nova.cal.seco_mV != config.cal.seco_mV || nova.cal.molhado_mV != config.cal.molhado_mV) esquecerSensor();
 
   config = nova;
   extras = ex;
@@ -508,6 +530,7 @@ static void tratarCalibrar() {
     return erro(400, "ponto deve ser seco ou molhado");
   }
   salvarConfig();
+  esquecerSensor();  // a escala mudou: não compara a próxima leitura com a de antes
   JsonDocument resp;
   resp["mV"] = mV;
   resp["seco_mV"] = config.cal.seco_mV;
@@ -533,12 +556,18 @@ static void tratarLimpar() {
 // para a outra partição de app; só depois de conferido o ESP passa a usar a
 // nova versão. Se der errado no meio, a versão atual continua.
 static String erroAtualizacao;
+static bool firmwareRecebido = false;
+// A marca que este firmware leva dentro: recusa o arquivo de outro módulo do ecossistema.
+static const char MARCA[] __attribute__((used)) = "fw-ecossistema:joaodebarro;";
+static comum::LeitorDeMarca leitorDeMarca(MARCA);
 
 static void receberFirmware() {
   HTTPUpload& up = servidor.upload();
   if (up.status == UPLOAD_FILE_START) {
     erroAtualizacao = "";
-    if (!token[0] || servidor.header("X-Token") != token) {
+    firmwareRecebido = false;
+    leitorDeMarca.reiniciar();
+    if (!temSessao()) {
       erroAtualizacao = "entre com a senha";
       return;
     }
@@ -557,13 +586,23 @@ static void receberFirmware() {
       Update.abort();
       return;
     }
+    leitorDeMarca.alimentar(up.buf, up.currentSize);
+    if (leitorDeMarca.outro()[0]) {
+      erroAtualizacao = String("esse arquivo e do ") + leitorDeMarca.outro() + ": use o joao-de-barro-esp32c6-app.bin";
+      Update.abort();
+      return;
+    }
     if (Update.write(up.buf, up.currentSize) != up.currentSize) {
       erroAtualizacao = "falha ao gravar";
       Update.abort();
     }
   } else if (up.status == UPLOAD_FILE_END) {
-    if (!Update.end(true)) erroAtualizacao = "arquivo incompleto ou corrompido";
-    else Serial.printf("[atualizar] %u bytes gravados\n", up.totalSize);
+    if (!Update.end(true)) {
+      erroAtualizacao = "arquivo incompleto ou corrompido";
+    } else {
+      firmwareRecebido = true;
+      Serial.printf("[atualizar] %u bytes gravados\n", up.totalSize);
+    }
   } else if (up.status == UPLOAD_FILE_ABORTED) {
     Update.abort();
     erroAtualizacao = "envio interrompido";
@@ -571,10 +610,10 @@ static void receberFirmware() {
 }
 
 static void tratarAtualizar() {
-  if (erroAtualizacao.length() || !Update.isFinished()) {
-    erro(400, erroAtualizacao.length() ? erroAtualizacao.c_str() : "nenhum arquivo recebido");
-    return;
-  }
+  if (!autorizado()) return;  // sem isto, um POST vazio reiniciava a placa
+  const bool gravou = firmwareRecebido && !erroAtualizacao.length();
+  firmwareRecebido = false;
+  if (!gravou) return erro(400, erroAtualizacao.length() ? erroAtualizacao.c_str() : "nenhum arquivo recebido");
   JsonDocument resp;
   resp["ok"] = true;
   responderJson(200, resp);
@@ -583,18 +622,17 @@ static void tratarAtualizar() {
   ESP.restart();
 }
 
-static void montarNomeAp() {
-  snprintf(ssidAp, sizeof(ssidAp), "JoaoDeBarro-%s", config.nome);
-  for (char* c = ssidAp; *c; c++) if (*c == ' ') *c = '-';
-}
+// Sem acentos e no máximo 32 letras, senão a rede própria não sobe.
+static void montarNomeAp() { comum::nomeDaRede(ssidAp, sizeof(ssidAp), "JoaoDeBarro", config.nome); }
 
 void iniciarRede(uint32_t duracao_s, const char* motivo) {
   descarregarPendentes();
   setCpuFrequencyMhz(160);
   montarNomeAp();
+  montarNomeNaRede();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);  // as tentativas são feitas em atenderRede
-  WiFi.setHostname(NOME_NA_REDE);
+  WiFi.setHostname(nomeNaRede);
   dns.setErrorReplyCode(DNSReplyCode::NoError);
   apLigado = false;
   horaFeita = false;
@@ -604,8 +642,8 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
   static bool rotas = false;
   if (!rotas) {
     rotas = true;
-    const char* cabecalhos[] = {"X-Token"};
-    servidor.collectHeaders(cabecalhos, 1);
+    const char* cabecalhos[] = {"X-Token", "X-Ninho"};
+    servidor.collectHeaders(cabecalhos, 2);
     carregarSessao();
     servidor.on("/", HTTP_GET, tratarPagina);
     servidor.on("/api/estado", HTTP_GET, tratarEstado);
@@ -630,7 +668,7 @@ void iniciarRede(uint32_t duracao_s, const char* motivo) {
   ultimoPedidoMs = millis();
   fimMs = millis() + duracao_s * 1000u;
   if (PINO_LED >= 0) digitalWrite(PINO_LED, LED_LIGA_EM_BAIXO ? LOW : HIGH);
-  if (MODO_BANCADA)
+  if (extras.bancada)
     Serial.printf("[rede] %s ligada sempre (%s) - senha %s - http://%s/\n", ssidAp, motivo,
                   config.senha_wifi, WiFi.softAPIP().toString().c_str());
   else
@@ -654,9 +692,9 @@ static void cuidarDaCasa() {
   if (agora && !casaConectada) {
     conectadaDesdeMs = millis();
     MDNS.end();
-    if (MDNS.begin(NOME_NA_REDE)) MDNS.addService("http", "tcp", 80);
+    if (MDNS.begin(nomeNaRede)) MDNS.addService("http", "tcp", 80);
     Serial.printf("[rede] Wi-Fi da casa conectado: http://%s ou http://%s.local\n",
-                  WiFi.localIP().toString().c_str(), NOME_NA_REDE);
+                  WiFi.localIP().toString().c_str(), nomeNaRede);
   }
   if (!agora && casaConectada) {
     MDNS.end();
@@ -718,8 +756,9 @@ bool acertarPelaInternet() {
 bool conectarSoCasa(uint32_t espera_ms) {
   if (!extras.casa_nome[0]) return false;
   setCpuFrequencyMhz(160);
+  montarNomeNaRede();
   WiFi.persistent(false);
-  WiFi.setHostname(NOME_NA_REDE);
+  WiFi.setHostname(nomeNaRede);
   WiFi.mode(WIFI_STA);
   WiFi.begin(extras.casa_nome, extras.casa_senha);
   const uint32_t inicio = millis();
@@ -742,7 +781,7 @@ void atenderRede() {
     descarregarPendentes();
     ESP.restart();
   }
-  if (MODO_BANCADA) return;  // na bancada a rede fica sempre ligada
+  if (extras.bancada) return;  // na bancada a rede fica sempre ligada
   const uint32_t agora = millis();
   const bool tempoAcabou = static_cast<int32_t>(agora - fimMs) >= 0;
   const bool semCelular = WiFi.softAPgetStationNum() == 0;
