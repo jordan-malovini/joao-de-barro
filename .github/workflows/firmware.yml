@@ -49,10 +49,6 @@ jobs:
         working-directory: firmware
         run: pio run -e esp32c6
 
-      - name: Compilar para ESP32-C3 (alternativa; só confere)
-        working-directory: firmware
-        run: pio run -e esp32c3
-
       - name: Montar o arquivo completo (0x0)
         working-directory: firmware
         run: |
@@ -64,6 +60,12 @@ jobs:
             0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
           cp $B/firmware.bin saida/joao-de-barro-esp32c6-app.bin
           ls -l saida
+
+      # Depois de montar o arquivo: o primeiro build cria include/pagina_gz.h, e por isso o PlatformIO
+      # apaga a pasta .pio/build (com a saída da C6) no comando seguinte.
+      - name: Compilar para ESP32-C3 (alternativa; só confere)
+        working-directory: firmware
+        run: pio run -e esp32c3
 
       - uses: actions/upload-artifact@v4
         with:
