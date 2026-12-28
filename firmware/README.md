@@ -1,6 +1,6 @@
 # firmware
 
-**Protótipo v0.1: um ponto, sem rádio.** A placa mede e mostra os dados numa página local, pelo Wi-Fi da própria placa. A rede LoRa com receptor (ver [arquitetura](../docs/arquitetura.md)) vem depois e vai aproveitar a lógica de `lib/Medicao/`.
+**Protótipo v0.1: um ponto, sem LoRa.** A placa mede, mostra os dados numa página local pelo Wi-Fi da própria placa e manda cada leitura ao [Ninho](https://github.com/jordan-malovini/ninho) por ESP-NOW (e por LoRa, quando houver o rádio).
 
 Placa: ESP32-C6. Sensor: resistivo com sonda anticorrosiva (módulo LM393, 3,3–12 V); o capacitivo v2.0 continua suportado. Energia: 18650, painel de 6 V e 2 W e carregador CN3791.
 
@@ -11,6 +11,14 @@ O ESP passa quase o tempo todo dormindo. A cada 30 min ele acorda, liga o sensor
 - **Ímã ou botão:** encostar o ímã na caixa (reed switch) ou apertar o botão liga o Wi-Fi por 5 min.
 - **Faixas de horário:** o Wi-Fi fica ligado "das HH:MM às HH:MM" (até duas faixas, em Ajustes > Leituras e Wi-Fi). Padrão: 7h00–7h30 e 17h00–17h30. Faixa longa gasta bateria.
 - **Bateria ligada:** ao ligar a bateria, o Wi-Fi fica 5 min no ar, para a instalação.
+
+Os pedidos que o Ninho faz sozinho não esticam o prazo do Wi-Fi.
+
+**Rádio.** A cada leitura a placa manda os dados ao Ninho por ESP-NOW e escuta a resposta, que pode trazer a hora certa e o pedido de uma leitura antes da próxima rega. Como o sensor não sabe em que canal o Ninho está, ele tenta canal por canal e guarda o que respondeu.
+
+**Sensor com defeito.** Saída em zero (sensor sem alimentação ou em curto) ou queda brusca de úmido para 0 % (sonda solta) viram aviso na página, e essa leitura não é usada para decidir a rega.
+
+**Bateria fraca.** Abaixo de 3,50 V as faixas de horário são puladas; abaixo de 3,40 V nem o ímã liga o Wi-Fi (só mede e dorme).
 
 Com o Wi-Fi ligado, o celular conecta na rede `JoaoDeBarro-Ponto-1` (senha padrão `joaodebarro`), e a página abre sozinha. A página segue o padrão do Sabiá (mesma logo, guias Painel, Histórico e Ajustes embaixo). O Painel mostra o estado do solo (Encharcado, Ideal, Atenção ou Crítico), a umidade, o gráfico de Hoje, 7 dias ou Mês, a bateria e o Wi-Fi. O Histórico tem o resumo por dia e o CSV. Os ajustes ficam atrás de senha (padrão `joao1234`); o celular fica lembrado até a senha mudar ou tocar em "Sair neste celular".
 
@@ -25,14 +33,14 @@ No módulo ZS-042, o mais comum, use uma pilha LIR2032 ou tire o resistor de 200
 | Módulo do sensor, saída AO | 2 | direto no pino (a saída DO não é usada) |
 | Módulo do sensor, VCC | 19 | o pino alimenta o sensor só durante a leitura |
 | Módulo do sensor, GND | GND | |
-| Bateria | 3 | divisor: bateria → 1 MΩ → GPIO 3 → 1 MΩ → GND, com 100 nF do GPIO 3 ao GND |
+| Bateria | 3 | divisor: bateria → 100 kΩ → GPIO 3 → 100 kΩ → GND, com 1 µF do GPIO 3 ao GND |
 | RTC DS3231, SDA / SCL | 6 / 7 | direto nos pinos |
 | RTC DS3231, VCC | 20 | o pino alimenta o RTC só para ler ou gravar a hora; no resto do tempo ele usa a pilha CR2032 |
 | Ímã (reed switch) e botão | 1 | os dois em paralelo, entre o GPIO 1 e o GND (o firmware liga o pull-up interno) |
 
 Só a sonda vai enterrada. O módulo com o LM393 fica dentro da caixa, e o cabo da sonda passa por um prensa-cabo. Para usar o sensor capacitivo, acrescente `-DJDB_SENSOR_CAPACITIVO` em `build_flags` no `platformio.ini`.
 
-Alimentação: painel → CN3791 → pacote 18650 1S com BMS → pino 5V da placa (o regulador da própria placa faz os 3,3 V). Nunca ligue o USB com a bateria no pino 5V. Detalhes em [`docs/montagem.md`](../docs/montagem.md). Na ESP32-C3 SuperMini, os pinos estão em `include/pinos.h`.
+Alimentação: painel → CN3791 → pacote 18650 1S com BMS → regulador HT7833 → pino **3V3** da placa. O pino 5V fica livre. Nunca ligue o USB com o regulador no 3V3. Detalhes em [`docs/montagem.md`](../docs/montagem.md). Na ESP32-C3 SuperMini, os pinos estão em `include/pinos.h`.
 
 ## Como compilar e gravar
 
@@ -50,15 +58,15 @@ Sem instalar nada: a cada mudança na `main`, o GitHub compila e publica o arqui
 
 ## Gravar pelo Wi-Fi
 
-**Wi-Fi da casa (opcional):** em Ajustes > Rede, coloque o nome e a senha do Wi-Fi da casa. Enquanto a rede do João de Barro está ligada, ele também entra no Wi-Fi da casa, e a página abre no computador por `http://joaodebarro.local` (ou pelo IP que aparece em Ajustes > Sistema), sem trocar de rede. A rede própria continua ligada junto. Na bancada (modo bancada) fica conectado o tempo todo; no campo, só quando o Wi-Fi liga (ímã, botão ou faixa de horário).
+**Wi-Fi da casa (opcional):** em Ajustes > Rede, coloque o nome e a senha do Wi-Fi da casa. Enquanto a rede do João de Barro está ligada, ele também entra no Wi-Fi da casa, e a página abre no computador por `http://joaodebarro-<número>.local` (o endereço e o IP aparecem em Ajustes > Sistema), sem trocar de rede. O número é o mesmo do rádio, para dois sensores não se confundirem. A rede própria continua ligada junto. No modo bancada fica conectado o tempo todo; no campo, só quando o Wi-Fi liga (ímã, botão ou faixa de horário).
 
 **Google Drive (opcional):** em Ajustes > Registro e nuvem, a placa envia as leituras para uma planilha no Drive, igual ao Sabiá. Como instalar o script: [docs/drive.md](../docs/drive.md). **Hora pela internet:** em Ajustes > Data e hora (NTP), quando estiver no Wi-Fi da casa.
 
-Depois da primeira gravação pelo cabo, as próximas podem ser pelo Wi-Fi: conecte o celular ou o computador na rede do João de Barro, entre em **Ajustes** com a senha, escolha o `joao-de-barro-esp32c6-app.bin` em **Atualizar firmware** e toque em **Enviar firmware**. A placa confere o arquivo e reinicia na versão nova; se algo der errado no meio, a versão anterior continua.
+Depois da primeira gravação pelo cabo, as próximas podem ser pelo Wi-Fi: conecte o celular ou o computador na rede do João de Barro, entre em **Ajustes** com a senha, escolha o `joao-de-barro-esp32c6-app.bin` em **Atualizar o firmware** e confirme. A placa confere o arquivo e reinicia na versão nova; se algo der errado no meio, a versão anterior continua.
 
-## Modo bancada (agora ligado)
+## Modo bancada
 
-Para testar na mesa, o env `esp32c6` está com `-DJDB_MODO_BANCADA`: o Wi-Fi e a página ficam sempre ligados, a placa nunca dorme e a bateria não é conferida. Funciona sem RTC e sem sensor (as leituras saem sem sentido, e a bateria aparece como fraca). Para ir ao campo, apague `-DJDB_MODO_BANCADA` no `platformio.ini`.
+Para testar na mesa, ligue **Ajustes > Leituras e Wi-Fi > Modo bancada**: o Wi-Fi e a página ficam sempre ligados e a placa nunca dorme. Vem **desligado**; o jeito de ligar é entrar na página nos 5 min depois de alimentar a placa. Desligue antes de ir ao campo, porque gasta a bateria.
 
 ## Primeiro uso
 

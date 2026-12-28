@@ -78,6 +78,9 @@ static Registro paraRegistro(const Leitura& l) {
 void registrar(const Leitura& l) {
   ultimo = paraRegistro(l);
   temUltimo = true;
+  // Leitura com defeito (sensor sem sinal ou sonda solta) aparece na tela, mas não entra no histórico,
+  // no CSV nem no Drive: lá ela viraria um 100 % ou 0 % de mentira.
+  if (l.falha != FalhaSensor::Nenhuma) return;
   if (nPendentes < MAX_PENDENTES) {
     pendentes[nPendentes++] = ultimo;
   } else {
@@ -104,6 +107,7 @@ bool ultimaLeitura(Leitura& l) {
   l.bateria_mV = ultimo.bateria_mV;
   l.umidade = ultimo.umidade_x10 / 10.0f;
   l.estado = classificar(l.umidade, config.lim);
+  l.falha = falhaDoSensor();
   return true;
 }
 

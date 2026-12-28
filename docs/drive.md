@@ -2,6 +2,10 @@
 
 Igual ao Sabiá: o João de Barro pode mandar as leituras para uma planilha no Google Drive. Quem recebe é um pequeno programa (Google Apps Script) que roda na sua conta do Google, de graça. O código dele está em [`tools/drive/Codigo.gs`](../tools/drive/Codigo.gs).
 
+## Um script para o sítio todo (recomendado)
+
+Se você também tem o Ninho, o Bem-te-vi ou o Sabiá Lite, use **um script só para todos**: o [`comum/drive/Sitio.gs`](https://github.com/jordan-malovini/ninho/blob/main/comum/drive/Sitio.gs) do Ninho ([como instalar](https://github.com/jordan-malovini/ninho/blob/main/comum/drive/README.md)). O endereço dele é o mesmo em todos os módulos, e o que o João de Barro manda vai para a pasta `SITIO/JOAO DE BARRO` (ou para a `JOAO DE BARRO` que você já tinha). O painel desta página continua funcionando com ele. O passo a passo abaixo, com `tools/drive/Codigo.gs`, é a alternativa para quem tem só o João de Barro.
+
 ## Como funciona
 
 - A placa manda as leituras que ainda não foram, no intervalo escolhido (por exemplo a cada 6 horas). Precisa alcançar o Wi-Fi da casa.

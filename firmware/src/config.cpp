@@ -25,6 +25,7 @@ static void carregarExtras() {
   extras.ntp = p.getBool("ntp", true);
   extras.nuvem = p.getBool("nuvem", false);
   extras.nuvem_min = p.getUShort("nuvemMin", 360);
+  extras.bancada = p.getBool("bancada", false);
   p.end();
 }
 
@@ -37,6 +38,7 @@ bool salvarExtras() {
   p.putBool("apSempre", extras.ap_sempre);
   p.putBool("ntp", extras.ntp);
   p.putBool("nuvem", extras.nuvem);
+  p.putBool("bancada", extras.bancada);
   const bool ok = p.putUShort("nuvemMin", extras.nuvem_min) == sizeof(uint16_t);
   p.end();
   return ok;

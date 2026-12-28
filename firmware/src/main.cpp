@@ -2,22 +2,28 @@
 //
 // Ciclo de vida:
 //  1. acorda (timer, ímã/botão ou ligou a bateria);
-//  2. se é hora, mede a umidade e guarda a leitura;
+//  2. se é hora, mede a umidade, guarda a leitura e manda ao Ninho pelo rádio;
 //  3. decide se liga o Wi-Fi:
 //       - ímã ou botão: liga por config.tempo_ap_min;
 //       - dentro de uma janela fixa: liga até o fim da janela;
 //       - acabou de ligar a bateria: liga por config.tempo_ap_min (instalação);
+//       - modo bancada (Ajustes): fica sempre ligado e nunca dorme;
 //  4. no intervalo do envio à nuvem, entra só no Wi-Fi da casa e envia;
 //  5. sem Wi-Fi, volta a dormir até a próxima leitura ou a próxima janela.
 //     Com Wi-Fi, o loop atende a página, continua medindo no intervalo e
 //     dorme quando a rede desliga.
 //
-// Bateria fraca: abaixo de 3,40 V as janelas fixas são puladas; abaixo de
-// 3,20 V nem o ímã liga o Wi-Fi (só mede e dorme).
+// Bateria fraca: abaixo de 3,50 V as janelas fixas são puladas; abaixo de 3,40 V
+// nem o ímã liga o Wi-Fi (só mede e dorme). O HT7833 perde até 0,5 V a 500 mA
+// (datasheet): com menos que isso, os picos do Wi-Fi levam os 3,3 V perto do
+// mínimo do ESP. Sem o divisor ligado (leitura abaixo de 2,5 V) nada é cortado.
+// Se a placa reiniciou porque a tensão caiu, ela só mede e volta a dormir, para
+// não ficar ligando o rádio e caindo de novo.
 
 #include <Arduino.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <time.h>
 #if SOC_RTCIO_INPUT_OUTPUT_SUPPORTED
 #include <driver/rtc_io.h>
@@ -29,13 +35,12 @@
 
 using namespace jdb;
 
-static constexpr uint16_t BATERIA_SEM_JANELAS_mV = 3400;
-static constexpr uint16_t BATERIA_SEM_WIFI_mV = 3200;
-
 // Próxima leitura, no relógio do sistema (continua contando no deep sleep).
 RTC_DATA_ATTR static uint32_t proximaLeitura = 0;
 // Leituras extras pedidas pelo Ninho, antes das regas (lib/Medicao/src/Acordar.h)
 RTC_DATA_ATTR static LeiturasExtras extras_;
+// A placa reiniciou porque a tensão caiu: nesta acordada não liga o rádio nem o Wi-Fi.
+static bool caiuATensao = false;
 
 static Leitura medirSeForHora(bool forcar) {
   const uint32_t agora = static_cast<uint32_t>(time(nullptr));
@@ -43,8 +48,10 @@ static Leitura medirSeForHora(bool forcar) {
   if (!forcar && !extra && agora < proximaLeitura) return Leitura{};
   const Leitura l = medir();
   registrar(l);
-  radioMandarLeitura(l);  // LoRa, se houver: o Ninho recebe e pode responder (hora, leitura antes da rega)
+  // Antes do rádio: a resposta do Ninho pode acertar o relógio, e a próxima leitura anda junto.
   proximaLeitura = agora + config.intervalo_min * 60u;
+  // O Ninho recebe (ESP-NOW ou LoRa) e responde com a hora e a leitura antes da rega
+  if (!caiuATensao && bateriaPermite(l.bateria_mV, BATERIA_SEM_WIFI_mV)) radioMandarLeitura(l);
   Serial.printf("[leitura] %u mV -> %.1f %% (%s), bateria %u mV\n", l.bruto_mV, l.umidade,
                 nomeEstado(l.estado), l.bateria_mV);
   return l;
@@ -55,7 +62,7 @@ static void configurarPinoAcordar() {
   // O pull-up interno do pino basta; um resistor externo de 100 kΩ é opcional.
 #if defined(JDB_PLACA_C3)
   gpio_pullup_en(static_cast<gpio_num_t>(PINO_ACORDAR));
-  esp_deep_sleep_enable_gpio_wakeup(1ULL << PINO_ACORDAR, ESP_GPIO_WAKEUP_GPIO_LOW);
+  esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(1ULL << PINO_ACORDAR, ESP_GPIO_WAKEUP_GPIO_LOW);
 #else
   rtc_gpio_pullup_en(static_cast<gpio_num_t>(PINO_ACORDAR));
   rtc_gpio_pulldown_dis(static_cast<gpio_num_t>(PINO_ACORDAR));
@@ -76,7 +83,7 @@ static bool acordouPeloBotao(esp_sleep_wakeup_cause_t causa) {
   const uint32_t acordar = proximoAcordar(extras_, proximaLeitura);
   uint32_t espera = acordar > agora ? acordar - agora : 1;
 
-  if (horaValida() && lerBateria() >= BATERIA_SEM_JANELAS_mV) {
+  if (horaValida() && bateriaPermite(lerBateria(), BATERIA_SEM_JANELAS_mV)) {
     const uint32_t ateJanela =
         segundosAteProximaJanela(config.janelas, MAX_JANELAS, segundosDoDiaLocal());
     if (ateJanela < espera) espera = ateJanela;
@@ -117,28 +124,31 @@ void setup() {
   }
 
   const esp_sleep_wakeup_cause_t causa = esp_sleep_get_wakeup_cause();
-  const bool primeiraVez = causa == ESP_SLEEP_WAKEUP_UNDEFINED;
+  caiuATensao = esp_reset_reason() == ESP_RST_BROWNOUT;
+  const bool primeiraVez = causa == ESP_SLEEP_WAKEUP_UNDEFINED && !caiuATensao;
   carregarConfig();
   // O relógio interno do ESP adianta ou atrasa minutos por dia no deep sleep.
   // O DS3231 corrige a cada acordada (~10 ms com ele ligado).
   sincronizarComRtc();
 
   medirSeForHora(primeiraVez);
+  if (caiuATensao) dormir();
 
-  if (MODO_BANCADA) {
+  // Quem acabou de ligar a placa sempre consegue entrar, mesmo com a bateria lida
+  // baixa (ou errada, sem o divisor). O botão e as janelas respeitam o corte.
+  const uint16_t bateria = lerBateria();
+  if (!primeiraVez && !bateriaPermite(bateria, BATERIA_SEM_WIFI_mV)) dormir();
+
+  if (extras.bancada) {
     Serial.println("[bancada] Wi-Fi sempre ligado, sem dormir");
     iniciarRede(0, "bancada");
     return;
   }
-
-  const uint16_t bateria = lerBateria();
-  if (bateria < BATERIA_SEM_WIFI_mV) dormir();
-
   if (acordouPeloBotao(causa) || primeiraVez) {
     iniciarRede(config.tempo_ap_min * 60u, primeiraVez ? "ligou" : "botao");
     return;
   }
-  if (horaValida() && bateria >= BATERIA_SEM_JANELAS_mV) {
+  if (horaValida() && bateriaPermite(bateria, BATERIA_SEM_JANELAS_mV)) {
     enviarNoCampo();
     const uint32_t resta =
         segundosRestantesNaJanela(config.janelas, MAX_JANELAS, segundosDoDiaLocal());
@@ -154,7 +164,7 @@ void loop() {
   atenderRede();
   medirSeForHora(false);
   if (!redeAtiva()) {
-    if (MODO_BANCADA) iniciarRede(0, "bancada");  // nunca dorme na bancada
+    if (extras.bancada) iniciarRede(0, "bancada");  // nunca dorme na bancada
     else dormir();
   }
   delay(2);

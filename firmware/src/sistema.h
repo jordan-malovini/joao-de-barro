@@ -10,15 +10,6 @@
 
 namespace jdb {
 
-// Modo bancada (-DJDB_MODO_BANCADA no platformio.ini): para testar na mesa,
-// ligado no USB. O Wi-Fi e a página ficam sempre ligados, a placa nunca dorme
-// e a bateria não é conferida (sem bateria o pino lê qualquer coisa).
-#if defined(JDB_MODO_BANCADA)
-constexpr bool MODO_BANCADA = true;
-#else
-constexpr bool MODO_BANCADA = false;
-#endif
-
 constexpr uint32_t CAPACIDADE_HISTORICO = 2880;  // 60 dias a cada 30 min (~34 kB)
 
 struct Config {
@@ -41,6 +32,7 @@ struct Leitura {
   uint16_t bateria_mV;
   float umidade;
   Estado estado;
+  FalhaSensor falha;  // leitura que a terra não produz (sensor sem sinal, sonda solta)
 };
 
 // Ajustes guardados na NVS em chaves próprias, fora da Config: mudar o
@@ -53,6 +45,7 @@ struct Extras {
   bool nuvem = false;        // enviar ao Google Drive
   char nuvem_url[192] = "";  // endereço do Apps Script (.../exec)
   uint16_t nuvem_min = 360;  // de quanto em quanto tempo enviar
+  bool bancada = false;      // Wi-Fi sempre ligado, sem dormir (teste na mesa; gasta bateria)
 };
 
 // config.cpp
@@ -66,6 +59,8 @@ bool salvarExtras();
 Leitura medir();             // liga o sensor, lê, desliga
 uint16_t lerSensorBruto();   // só a tensão do sensor (calibração)
 uint16_t lerBateria();
+FalhaSensor falhaDoSensor();  // da última leitura (fica na memória do RTC)
+void esquecerSensor();        // depois de calibrar: a escala mudou, não compara com antes
 
 // registro.cpp: pendentes na RAM do RTC, descarregados no arquivo
 void registrar(const Leitura& l);
@@ -85,8 +80,8 @@ bool acertarRelogio(int64_t agora);     // hora vinda do celular; grava no DS323
 // main.cpp
 Leitura medirAgora();                 // mede fora do intervalo (botão "Ler agora")
 void relogioAcertado(int64_t delta);  // ajusta a próxima leitura
-// radio.cpp: LoRa (opcional, base comum)
-void radioMandarLeitura(const Leitura& l);  // manda e escuta 1,5 s a resposta do Ninho
+// radio.cpp: ESP-NOW (sem peça extra) e LoRa (opcional), com o código da base comum
+void radioMandarLeitura(const Leitura& l);  // manda ao Ninho e escuta a resposta
 void radioDormir();
 uint16_t radioId();                          // o número deste sensor no rádio (do MAC)
 void pedirLeituraAs(uint32_t quando);  // leitura extra pedida pelo Ninho (antes de uma rega)

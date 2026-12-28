@@ -22,6 +22,13 @@
 - Menos peças possível: sem transistor, sem capacitores, regulador da própria placa, bateria em pacote 1S com plug.
 - Página simples, no estilo visual do Sabiá, pensada para o produtor.
 
+## Revisão de 2026-12-24
+
+- Energia: regulador HT7833 alimentando o pino 3V3 (decidido em 19/12; substitui o regulador da própria placa).
+- Toda leitura vai ao Ninho por ESP-NOW; LoRa continua opcional.
+- Modo bancada é um ajuste da página, desligado de fábrica.
+- Cortes por bateria: 3,50 V (faixas de horário) e 3,40 V (Wi-Fi e rádio).
+
 ## Proposto, a confirmar
 
 - Receptor da primeira versão na tomada, em lugar com Wi-Fi.

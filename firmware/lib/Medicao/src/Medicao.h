@@ -41,6 +41,26 @@ enum class NivelBateria : uint8_t { Boa, Media, Fraca };
 NivelBateria nivelBateria(uint16_t mV);
 const char* nomeNivelBateria(NivelBateria n);  // "boa", "media", "fraca"
 
+// Corte por bateria fraca. O HT7833 precisa de uns 3,5 V para segurar os 3,3 V nos picos do
+// Wi-Fi. Leitura abaixo de 2,5 V não é a bateria: é o divisor que não foi ligado (USB, bancada).
+constexpr uint16_t BATERIA_SEM_LEITURA_mV = 2500;
+constexpr uint16_t BATERIA_SEM_JANELAS_mV = 3500;  // abaixo disto, sem as janelas de Wi-Fi
+constexpr uint16_t BATERIA_SEM_WIFI_mV = 3400;     // abaixo disto, só mede e dorme
+bool bateriaPermite(uint16_t mV, uint16_t minimo);
+
+// Leituras que a terra não produz.
+//   SemSinal: saída em zero (sensor sem alimentação ou em curto); pareceria 100 %.
+//   Solto: caiu de úmido para quase 0 % de repente; é o que uma sonda desligada lê.
+enum class FalhaSensor : uint8_t { Nenhuma = 0, SemSinal = 1, Solto = 2 };
+constexpr uint16_t SENSOR_SEM_SINAL_mV = 100;
+struct VigiaSensor {     // fica na memória do RTC entre uma leitura e outra
+  float ultima = -1.0f;  // última umidade boa
+  uint32_t quando = 0;   // e quando foi
+  bool solto = false;
+};
+FalhaSensor conferirSensor(VigiaSensor& v, uint16_t mV, float umidade, uint32_t agora);
+const char* textoFalha(FalhaSensor f);  // "" se não há falha
+
 // Mediana de n amostras (reordena o vetor). n = 0 devolve 0.
 uint16_t mediana(uint16_t* amostras, size_t n);
 
